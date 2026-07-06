@@ -1,0 +1,325 @@
+import { useState, useCallback, useRef, useEffect } from 'react';
+import Sidebar from './components/Sidebar';
+import DiaryEditor from './components/DiaryEditor';
+import ReportView from './components/ReportView';
+import ChatPanel from './components/ChatPanel';
+import SettingsModal from './components/SettingsModal';
+import UploadModal from './components/UploadModal';
+
+type View = 'empty' | 'editor' | 'report';
+
+export default function App() {
+  const [view, setView] = useState<View>('empty');
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
+
+  const handleSelect = useCallback((id: number) => {
+    setSelectedId(id);
+    setView('report');
+    setSidebarOpen(false);
+  }, []);
+
+  const handleNew = useCallback(() => {
+    setSelectedId(null);
+    setView('editor');
+    setSidebarOpen(false);
+  }, []);
+
+  const handleDelete = useCallback((id: number) => {
+    if (selectedId === id) {
+      setSelectedId(null);
+      setView('empty');
+    }
+    setRefreshKey((k) => k + 1);
+  }, [selectedId]);
+
+  const handleSaved = useCallback((id: number) => {
+    setSelectedId(id);
+    setView('report');
+    setRefreshKey((k) => k + 1);
+  }, []);
+
+  const handleUploaded = useCallback((id: number) => {
+    setSelectedId(id);
+    setView('report');
+    setRefreshKey((k) => k + 1);
+  }, []);
+
+  const handleBack = useCallback(() => {
+    setSelectedId(null);
+    setView('empty');
+    if (window.innerWidth < 768) setSidebarOpen(false);
+  }, []);
+
+  // ---- 浮动对话框位置 & 大小 ----
+  const [chatPos, setChatPos] = useState({ x: 0, y: 0 });
+  const [chatSize, setChatSize] = useState({ width: 420, height: 420 });
+  const [chatMinimized, setChatMinimized] = useState(true); // 默认折叠
+  const initRef = useRef(false);
+
+  // 首次进入 report 视图时，把对话框初始化到右下角（避开侧边栏）
+  useEffect(() => {
+    if (view === 'report' && selectedId) {
+      if (!initRef.current) {
+        const sidebarW = window.innerWidth >= 768 ? 256 : 0;
+        const w = Math.min(420, window.innerWidth - sidebarW - 20);
+        const h = Math.min(420, window.innerHeight - 80);
+        setChatPos({ x: Math.max(sidebarW + 8, window.innerWidth - w - 12), y: window.innerHeight - h - 50 });
+        setChatSize({ width: w, height: h });
+        initRef.current = true;
+      }
+    } else {
+      initRef.current = false;
+    }
+  }, [view, selectedId]);
+
+  return (
+    <div className="flex h-screen bg-[var(--paper)] relative">
+      {/* === 移动端遮罩 === */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/30 z-40 md:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      {/* === 侧边栏（桌面固定 + 移动抽屉） === */}
+      <Sidebar
+        selectedId={selectedId}
+        onSelect={handleSelect}
+        onNew={handleNew}
+        onDelete={handleDelete}
+        refreshKey={refreshKey}
+        open={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+      />
+
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* ===== Top bar ===== */}
+        <div className="h-11 bg-white/80 backdrop-blur-sm border-b border-[var(--border)] flex items-center justify-between px-3 md:px-5 gap-2 shrink-0">
+          <button
+            onClick={() => setSidebarOpen(true)}
+            className="md:hidden w-8 h-8 flex items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 transition-colors shrink-0"
+            aria-label="打开菜单"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+
+          {view !== 'empty' && (
+            <button
+              onClick={handleBack}
+              className="md:hidden text-xs text-gray-500 hover:text-gray-700 px-2 py-1 rounded-lg hover:bg-gray-100 transition-colors"
+            >
+              ← 返回
+            </button>
+          )}
+
+          <div className="flex-1" />
+
+          <button
+            onClick={() => setUploadOpen(true)}
+            className="text-xs text-gray-400 hover:text-gray-600 transition-colors px-3 py-1.5 rounded-lg hover:bg-gray-50"
+          >
+            上传
+          </button>
+
+          <button
+            onClick={() => setSettingsOpen(true)}
+            className="text-xs text-gray-400 hover:text-gray-600 transition-colors px-3 py-1.5 rounded-lg hover:bg-gray-50"
+          >
+            设置
+          </button>
+        </div>
+
+        {/* ===== Main content ===== */}
+        {view === 'empty' && (
+          <div className="flex-1 flex items-center justify-center p-4">
+            <div className="text-center animate-fade-up">
+              <div className="text-5xl sm:text-6xl mb-4 sm:mb-5">📔</div>
+              <p className="text-gray-400 text-sm font-medium">
+                <span className="hidden sm:inline">在左侧选择一篇日记，或新建一篇开始</span>
+                <span className="sm:hidden">点击左上角菜单，选择或新建日记</span>
+              </p>
+              <p className="text-gray-300 text-xs mt-2">你的 AI 陪伴者随时准备好倾听</p>
+            </div>
+          </div>
+        )}
+
+        {view === 'editor' && <DiaryEditor onSaved={handleSaved} />}
+
+        {view === 'report' && selectedId && (
+          <ReportView diaryId={selectedId} />
+        )}
+
+        <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+        <UploadModal open={uploadOpen} onClose={() => setUploadOpen(false)} onUploaded={handleUploaded} />
+      </div>
+
+      {/* ===== 浮动 AI 对话框 ===== */}
+      {view === 'report' && selectedId && (
+        <FloatingChatWindow
+          diaryId={selectedId}
+          position={chatPos}
+          size={chatSize}
+          minimized={chatMinimized}
+          onPositionChange={setChatPos}
+          onSizeChange={setChatSize}
+          onMinimizeToggle={() => setChatMinimized(!chatMinimized)}
+        />
+      )}
+    </div>
+  );
+}
+
+// ---- 浮动对话窗口组件 ----
+
+interface FloatingChatProps {
+  diaryId: number;
+  position: { x: number; y: number };
+  size: { width: number; height: number };
+  minimized: boolean;
+  onPositionChange: (pos: { x: number; y: number }) => void;
+  onSizeChange: (size: { width: number; height: number }) => void;
+  onMinimizeToggle: () => void;
+}
+
+function FloatingChatWindow({
+  diaryId, position, size, minimized, onPositionChange, onSizeChange, onMinimizeToggle,
+}: FloatingChatProps) {
+  const dragRef = useRef<{ startX: number; startY: number; posX: number; posY: number } | null>(null);
+  const resizeRef = useRef<{ startX: number; startY: number; startW: number; startH: number } | null>(null);
+  const posRef = useRef(position);
+  const sizeRef = useRef(size);
+
+  // 保持 ref 同步
+  useEffect(() => { posRef.current = position; }, [position]);
+  useEffect(() => { sizeRef.current = size; }, [size]);
+
+  // ---- 拖拽移动 ----
+  const onHeaderMouseDown = (e: React.MouseEvent | React.TouchEvent) => {
+    e.preventDefault();
+    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+    dragRef.current = { startX: clientX, startY: clientY, posX: posRef.current.x, posY: posRef.current.y };
+
+    const onMove = (ev: MouseEvent | TouchEvent) => {
+      const cx = 'touches' in ev ? ev.touches[0].clientX : ev.clientX;
+      const cy = 'touches' in ev ? ev.touches[0].clientY : ev.clientY;
+      if (!dragRef.current) return;
+      const dx = cx - dragRef.current.startX;
+      const dy = cy - dragRef.current.startY;
+      const newX = Math.max(0, Math.min(window.innerWidth - 60, dragRef.current.posX + dx));
+      const newY = Math.max(0, Math.min(window.innerHeight - 40, dragRef.current.posY + dy));
+      onPositionChange({ x: newX, y: newY });
+    };
+    const onUp = () => {
+      dragRef.current = null;
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+      document.removeEventListener('touchmove', onMove);
+      document.removeEventListener('touchend', onUp);
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+    document.addEventListener('touchmove', onMove, { passive: false });
+    document.addEventListener('touchend', onUp);
+  };
+
+  // ---- 右下角拖拽调整大小 ----
+  const onResizeMouseDown = (e: React.MouseEvent | React.TouchEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+    resizeRef.current = { startX: clientX, startY: clientY, startW: sizeRef.current.width, startH: sizeRef.current.height };
+
+    const onMove = (ev: MouseEvent | TouchEvent) => {
+      const cx = 'touches' in ev ? ev.touches[0].clientX : ev.clientX;
+      const cy = 'touches' in ev ? ev.touches[0].clientY : ev.clientY;
+      if (!resizeRef.current) return;
+      const dw = cx - resizeRef.current.startX;
+      const dh = cy - resizeRef.current.startY;
+      const newW = Math.max(300, Math.min(window.innerWidth - 20, resizeRef.current.startW + dw));
+      const newH = Math.max(200, Math.min(window.innerHeight - 60, resizeRef.current.startH + dh));
+      onSizeChange({ width: newW, height: newH });
+    };
+    const onUp = () => {
+      resizeRef.current = null;
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+      document.removeEventListener('touchmove', onMove);
+      document.removeEventListener('touchend', onUp);
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+    document.addEventListener('touchmove', onMove, { passive: false });
+    document.addEventListener('touchend', onUp);
+  };
+
+  return (
+    <>
+      {/* 最小化时的浮动按钮 */}
+      {minimized && (
+        <button
+          onClick={onMinimizeToggle}
+          className="fixed z-50 w-12 h-12 rounded-full bg-indigo-500 text-white shadow-lg hover:bg-indigo-600 hover:shadow-xl transition-all flex items-center justify-center animate-fade-up"
+          style={{ left: position.x + size.width / 2 - 24, top: position.y + size.height / 2 - 24 }}
+        >
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          </svg>
+        </button>
+      )}
+
+      {/* 对话框主体 */}
+      {!minimized && (
+        <div
+          className="fixed z-50 flex flex-col bg-white rounded-2xl shadow-2xl border border-gray-200 overflow-hidden animate-fade-up"
+          style={{ left: position.x, top: position.y, width: size.width, height: size.height }}
+        >
+          {/* 标题栏 — 可拖拽 */}
+          <div
+            className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-indigo-50 to-purple-50 border-b border-gray-100 cursor-move select-none shrink-0"
+            onMouseDown={onHeaderMouseDown}
+            onTouchStart={onHeaderMouseDown}
+          >
+            <div className="w-2 h-2 rounded-full bg-indigo-400 shrink-0" />
+            <span className="text-xs font-semibold text-indigo-500 flex-1">AI 陪伴者</span>
+            {/* 最小化按钮 */}
+            <button
+              onClick={(e) => { e.stopPropagation(); onMinimizeToggle(); }}
+              className="shrink-0 w-6 h-6 flex items-center justify-center rounded-md text-gray-400 hover:text-gray-600 hover:bg-white/60 transition-colors text-sm leading-none"
+              title="最小化"
+            >
+              _
+            </button>
+          </div>
+
+          {/* 聊天内容 */}
+          <div className="flex-1 min-h-0">
+            <ChatPanel diaryId={diaryId} floating />
+          </div>
+
+          {/* 右下角拖拽调整大小手柄 */}
+          <div
+            className="absolute right-0 bottom-0 w-5 h-5 cursor-nwse-resize group"
+            onMouseDown={onResizeMouseDown}
+            onTouchStart={onResizeMouseDown}
+          >
+            <svg className="w-3 h-3 absolute right-0.5 bottom-0.5 text-gray-300 group-hover:text-indigo-400 transition-colors" viewBox="0 0 12 12" fill="currentColor">
+              <path d="M10 2v8H2V2h8zm-1 1H3v6h6V3z" opacity="0.3" />
+              <path d="M12 0v12H0L12 0z" />
+            </svg>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

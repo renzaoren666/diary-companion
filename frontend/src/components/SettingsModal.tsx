@@ -1,0 +1,243 @@
+import { useState, useEffect } from 'react';
+import type { AppSettings } from '../types';
+import { api } from '../api/client';
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+}
+
+const FONT_SCALE_KEY = 'diary-font-scale';
+const UI_SCALE_KEY = 'diary-ui-scale';
+
+/** 将 px 基准值转为倍率存储（基准 16px） */
+function toScale(px: number) {
+  return Math.round((px / 16) * 100) / 100;
+}
+function toPx(scale: number) {
+  return Math.round(scale * 16);
+}
+
+function readScale(key: string, fallback: number): number {
+  try {
+    const v = localStorage.getItem(key);
+    if (v === null) return fallback;
+    const n = parseFloat(v);
+    return isNaN(n) ? fallback : n;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeScale(key: string, value: number) {
+  try {
+    localStorage.setItem(key, String(value));
+  } catch { /* quota exceeded — silently ignore */ }
+}
+
+function applyScaleToDOM(property: string, value: number) {
+  document.documentElement.style.setProperty(property, String(value));
+}
+
+export default function SettingsModal({ open, onClose }: Props) {
+  const [settings, setSettings] = useState<AppSettings>({});
+  const [apiKey, setApiKey] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState('');
+
+  const [fontScale, setFontScale] = useState(() => readScale(FONT_SCALE_KEY, 1));
+  const [uiScale, setUiScale] = useState(() => readScale(UI_SCALE_KEY, 1));
+
+  useEffect(() => {
+    if (open) {
+      api.getSettings().then((s) => {
+        setSettings(s);
+        setApiKey('');
+        setMsg('');
+      });
+    }
+  }, [open]);
+
+  const handleFontScaleChange = (value: number) => {
+    setFontScale(value);
+    writeScale(FONT_SCALE_KEY, value);
+    applyScaleToDOM('--font-scale', value);
+  };
+
+  const handleUiScaleChange = (value: number) => {
+    setUiScale(value);
+    writeScale(UI_SCALE_KEY, value);
+    applyScaleToDOM('--ui-scale', value);
+  };
+
+  const handleSave = async () => {
+    if (!apiKey.trim()) return;
+    setSaving(true);
+    try {
+      await api.updateSettings(apiKey.trim());
+      setMsg('API Key 已保存');
+      setApiKey('');
+      setSettings({ ...settings, has_api_key: true });
+    } catch (e) {
+      setMsg(`保存失败：${(e as Error).message}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 bg-black/20 backdrop-blur-sm flex items-center justify-center z-50 p-3"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[calc(100vh-2rem)] overflow-y-auto p-5 sm:p-8 animate-fade-up"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between mb-5 sm:mb-6">
+          <h3 className="text-base sm:text-lg font-bold text-gray-800">⚙️ 设置</h3>
+          <button
+            onClick={onClose}
+            className="w-8 h-8 flex items-center justify-center rounded-lg text-gray-300 hover:text-gray-500 hover:bg-gray-50 transition-colors"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M18 6L6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        {/* ---- 显示设置 ---- */}
+        <div className="mb-5 sm:mb-6">
+          <label className="block text-[11px] sm:text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">
+            🎨 显示设置
+          </label>
+
+          {/* 文字大小 */}
+          <div className="mb-4">
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-[12px] sm:text-[13px] text-gray-600">文字大小</span>
+              <span className="text-[11px] sm:text-xs text-gray-400 tabular-nums">
+                {toPx(fontScale)}px
+              </span>
+            </div>
+            <input
+              type="range"
+              min={toScale(13)}
+              max={toScale(22)}
+              step={toScale(0.5)}
+              value={fontScale}
+              onChange={(e) => handleFontScaleChange(parseFloat(e.target.value))}
+              className="w-full h-1.5 bg-gray-200 rounded-full appearance-none cursor-pointer accent-indigo-500
+                [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-indigo-500 [&::-webkit-slider-thumb]:shadow-sm [&::-webkit-slider-thumb]:cursor-pointer
+                [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-indigo-500 [&::-moz-range-thumb]:border-none [&::-moz-range-thumb]:shadow-sm [&::-moz-range-thumb]:cursor-pointer"
+            />
+            <div className="flex justify-between mt-1">
+              <span className="text-[10px] text-gray-300">小</span>
+              <span className="text-[10px] text-gray-300">标准</span>
+              <span className="text-[10px] text-gray-300">大</span>
+            </div>
+          </div>
+
+          {/* 界面缩放 */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-[12px] sm:text-[13px] text-gray-600">界面缩放</span>
+              <span className="text-[11px] sm:text-xs text-gray-400 tabular-nums">
+                {Math.round(uiScale * 100)}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0.8}
+              max={1.3}
+              step={0.05}
+              value={uiScale}
+              onChange={(e) => handleUiScaleChange(parseFloat(e.target.value))}
+              className="w-full h-1.5 bg-gray-200 rounded-full appearance-none cursor-pointer accent-indigo-500
+                [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-indigo-500 [&::-webkit-slider-thumb]:shadow-sm [&::-webkit-slider-thumb]:cursor-pointer
+                [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-indigo-500 [&::-moz-range-thumb]:border-none [&::-moz-range-thumb]:shadow-sm [&::-moz-range-thumb]:cursor-pointer"
+            />
+            <div className="flex justify-between mt-1">
+              <span className="text-[10px] text-gray-300">80%</span>
+              <span className="text-[10px] text-gray-300">100%</span>
+              <span className="text-[10px] text-gray-300">130%</span>
+            </div>
+          </div>
+        </div>
+
+        {/* ---- API 设置 ---- */}
+        <div className="border-t border-gray-100 pt-5 sm:pt-6 mb-5 sm:mb-6">
+          <label className="block text-[11px] sm:text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">
+            🔑 API 设置
+          </label>
+
+        <label className="block text-[11px] sm:text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">
+          LLM 提供商
+        </label>
+        <div className="w-full px-3 sm:px-4 py-2 sm:py-2.5 border border-gray-100 rounded-xl text-[13px] sm:text-sm text-gray-400 bg-gray-50 mb-4 sm:mb-5 select-none">
+          DeepSeek
+        </div>
+
+        <label className="block text-[11px] sm:text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">
+          模型
+        </label>
+        <div className="w-full px-3 sm:px-4 py-2 sm:py-2.5 border border-gray-100 rounded-xl text-[13px] sm:text-sm text-gray-400 bg-gray-50 mb-4 sm:mb-5 select-none">
+          {settings.deepseek_model || 'deepseek-v4-pro'}
+        </div>
+
+        <label className="flex items-center gap-2 text-[11px] sm:text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">
+          DeepSeek API Key
+          {settings.has_api_key && (
+            <span className="inline-flex items-center gap-1 text-green-500 text-[10px] normal-case tracking-normal font-medium">
+              <span className="w-1.5 h-1.5 rounded-full bg-green-400" />
+              已配置
+            </span>
+          )}
+        </label>
+        <input
+          type="password"
+          value={apiKey}
+          onChange={(e) => setApiKey(e.target.value)}
+          placeholder={settings.has_api_key ? '已配置，输入新 Key 覆盖' : 'sk-...'}
+          className="w-full px-3 sm:px-4 py-2 sm:py-2.5 border border-gray-100 rounded-xl text-[13px] sm:text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-50 transition-all mb-5 sm:mb-6 placeholder:text-gray-300"
+        />
+
+        {msg && (
+          <p
+            className={`text-xs mb-4 sm:mb-5 px-3 py-2 rounded-lg ${
+              msg.includes('失败')
+                ? 'text-red-500 bg-red-50'
+                : 'text-green-600 bg-green-50'
+            }`}
+          >
+            {msg}
+          </p>
+        )}
+        </div>{/* ---- /API 设置 ---- */}
+
+        <div className="flex gap-3 justify-end">
+          <button
+            onClick={onClose}
+            className="px-4 sm:px-5 py-2.5 text-[13px] sm:text-sm text-gray-500 hover:text-gray-700 hover:bg-gray-50 rounded-xl transition-colors"
+          >
+            关闭
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={saving || !apiKey.trim()}
+            className="px-5 sm:px-6 py-2.5 bg-indigo-500 text-white rounded-xl text-[13px] sm:text-sm font-semibold hover:bg-indigo-600 disabled:opacity-30 disabled:cursor-not-allowed transition-all active:scale-95 shadow-sm"
+          >
+            {saving ? '保存中...' : '保存'}
+          </button>
+        </div>
+
+        <p className="mt-5 sm:mt-6 text-[10px] sm:text-[11px] text-gray-300 text-center leading-relaxed">
+          API Key 仅存储在你的本地设备上，不会上传到任何第三方服务器
+        </p>
+      </div>
+    </div>
+  );
+}

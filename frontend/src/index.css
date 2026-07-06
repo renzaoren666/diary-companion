@@ -1,0 +1,72 @@
+@import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap');
+
+:root {
+  --ink: #2c2c2c;
+  --ink-light: #6b6b6b;
+  --paper: #faf9f6;
+  --paper-warm: #f5f1eb;
+  --accent: #6366f1;
+  --accent-soft: #eef2ff;
+  --accent-warm: #818cf8;
+  --rose: #f43f5e;
+  --rose-soft: #fff1f2;
+  --gold: #b8860b;
+  --gold-soft: #fefce8;
+  --border: #ebe5df;
+
+  /* 显示缩放变量 — 由 JS 运行时更新 */
+  --font-scale: 1;
+  --ui-scale: 1;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: calc(16px * var(--font-scale));
+  overflow: hidden;
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  /* UI 缩放：zoom 不影响布局盒模型，配合 overflow:hidden 无滚动条 */
+  zoom: var(--ui-scale);
+}
+
+#root {
+  height: 100%;
+}
+
+/* 滚动条 */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #d4ccc5; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #b8a99a; }
+
+/* 日记正文衬线字体 */
+.font-diary {
+  font-family: 'Noto Serif SC', 'SimSun', 'STSong', Georgia, serif;
+}
+
+/* 淡入动画 */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-up {
+  animation: fadeUp 0.5s ease-out both;
+}
+.animate-fade-up-1 { animation-delay: 0.05s; }
+.animate-fade-up-2 { animation-delay: 0.15s; }
+.animate-fade-up-3 { animation-delay: 0.25s; }
+.animate-fade-up-4 { animation-delay: 0.35s; }

@@ -1,0 +1,271 @@
+import os
+import shutil
+from pathlib import Path
+from fastapi import APIRouter, UploadFile, File, Form, HTTPException
+from database import get_db
+from config import settings
+from models import MdFileResponse
+from services.title_extractor import extract_title
+
+router = APIRouter(prefix="/api", tags=["md-files"])
+
+ALLOWED_EXTENSIONS = {".md", ".markdown", ".txt"}
+
+
+def safe_filename(original: str) -> str:
+    """生成唯一文件名，避免冲突和路径穿越"""
+    name = os.path.basename(original)
+    stem, ext = os.path.splitext(name)
+    # 过滤路径穿越字符
+    stem = stem.replace("/", "_").replace("\\", "_").replace("..", "_")
+    if not stem:
+        stem = "untitled"
+    return f"{stem}{ext}"
+
+
+@router.post("/upload-md")
+async def upload_md(file: UploadFile = File(...)):
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="文件名不能为空")
+
+    # 校验后缀
+    _, ext = os.path.splitext(file.filename)
+    if ext.lower() not in ALLOWED_EXTENSIONS:
+        raise HTTPException(status_code=400, detail=f"仅支持 {', '.join(ALLOWED_EXTENSIONS)} 文件格式")
+
+    # 确保存储目录存在
+    os.makedirs(settings.md_storage_dir, exist_ok=True)
+
+    # 保存文件
+    filename = safe_filename(file.filename)
+    stored_path = os.path.join(settings.md_storage_dir, filename)
+
+    content_bytes = await file.read()
+    file_size = len(content_bytes)
+
+    with open(stored_path, "wb") as f:
+        f.write(content_bytes)
+
+    # 解码文本内容（用于创建日记记录）
+    try:
+        content_text = content_bytes.decode("utf-8")
+    except UnicodeDecodeError:
+        try:
+            content_text = content_bytes.decode("gbk")
+        except UnicodeDecodeError:
+            content_text = content_bytes.decode("utf-8", errors="replace")
+
+    db = await get_db()
+    try:
+        # 日期：创建日期（上传当天）
+        from datetime import date as DateType
+        date_str = DateType.today().isoformat()
+
+        # 标题：文件名（去除扩展名）
+        title = os.path.splitext(file.filename)[0] or file.filename
+
+        # 创建日记记录
+        cursor = await db.execute(
+            "INSERT INTO diaries (content, date, source_path, title) VALUES (?, ?, ?, ?)",
+            (content_text[:10000], date_str, stored_path, title),
+        )
+        await db.commit()
+        diary_id = cursor.lastrowid
+
+        # 记录 md_files 关联
+        await db.execute(
+            """INSERT INTO md_files (diary_id, filename, original_name, stored_path, file_size)
+               VALUES (?, ?, ?, ?, ?)""",
+            (diary_id, filename, file.filename, stored_path, file_size),
+        )
+        await db.commit()
+
+        return {
+            "ok": True,
+            "diary_id": diary_id,
+            "filename": filename,
+            "original_name": file.filename,
+            "file_size": file_size,
+        }
+    finally:
+        await db.close()
+
+
+def _extract_date_from_filename(filename: str) -> str:
+    """尝试从文件名提取日期，失败返回今天"""
+    from datetime import date as DateType
+    import re
+    # 匹配 YYYY-MM-DD
+    match = re.match(r"(\d{4})-(\d{2})-(\d{2})", filename)
+    if match:
+        try:
+            d = DateType(int(match[1]), int(match[2]), int(match[3]))
+            return d.isoformat()
+        except ValueError:
+            pass
+    return DateType.today().isoformat()
+
+
+def _title_from_filename(original_name: str) -> str | None:
+    """从文件名提取标题：去掉扩展名，去掉开头的 YYYY-MM-DD 和分隔符"""
+    import re
+    name = os.path.basename(original_name)
+    stem, _ = os.path.splitext(name)
+    # 去掉 YYYY-MM-DD 前缀及后面的 -_ 分隔符
+    cleaned = re.sub(r"^\d{4}-\d{2}-\d{2}[-_\s]*", "", stem)
+    if cleaned:
+        return cleaned
+    return None
+
+
+@router.post("/scan-diaries")
+async def scan_diaries_folder():
+    """
+    扫描 diaries/ 文件夹中尚未导入的 .md 文件，自动创建日记记录。
+    已通过 source_path 匹配的文件会被跳过，不会重复导入。
+    """
+    import re
+    from datetime import date as DateType
+
+    if not os.path.isdir(settings.md_storage_dir):
+        return {"ok": True, "imported": 0, "skipped": 0, "message": "diaries 目录不存在"}
+
+    files = sorted(os.listdir(settings.md_storage_dir))
+    md_files = [f for f in files if os.path.splitext(f)[1].lower() in ALLOWED_EXTENSIONS]
+
+    db = await get_db()
+    imported = 0
+    skipped = 0
+    try:
+        # 查出现有日记的 source_path，用于去重
+        cursor = await db.execute(
+            "SELECT id, source_path FROM diaries WHERE source_path IS NOT NULL"
+        )
+        existing = {row[1]: row[0] for row in await cursor.fetchall()}
+
+        for fname in md_files:
+            stored_path = os.path.join(settings.md_storage_dir, fname)
+            # 规范化路径比较，兼容 Windows / Unix
+            norm = os.path.normpath(stored_path)
+            already = any(
+                os.path.normpath(ep) == norm for ep in existing.keys()
+            )
+            if already:
+                skipped += 1
+                continue
+
+            # 读取文件
+            try:
+                with open(stored_path, "r", encoding="utf-8") as f:
+                    content_text = f.read()
+            except UnicodeDecodeError:
+                with open(stored_path, "r", encoding="gbk") as f:
+                    content_text = f.read()
+
+            if not content_text.strip():
+                skipped += 1
+                continue
+
+            file_size = os.path.getsize(stored_path)
+
+            # 日期：文件创建时间
+            ctime = os.path.getctime(stored_path)
+            from datetime import datetime
+            date_str = datetime.fromtimestamp(ctime).strftime("%Y-%m-%d")
+
+            # 标题：文件名（去除扩展名）
+            title = os.path.splitext(fname)[0]
+
+            cursor = await db.execute(
+                "INSERT INTO diaries (content, date, source_path, title) VALUES (?, ?, ?, ?)",
+                (content_text[:10000], date_str, stored_path, title),
+            )
+            diary_id = cursor.lastrowid
+
+            # 记录 md_files
+            await db.execute(
+                """INSERT INTO md_files (diary_id, filename, original_name, stored_path, file_size)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (diary_id, fname, fname, stored_path, file_size),
+            )
+            imported += 1
+
+        await db.commit()
+        return {"ok": True, "imported": imported, "skipped": skipped,
+                "message": f"成功导入 {imported} 篇，跳过 {skipped} 篇（已存在或为空）"}
+    finally:
+        await db.close()
+
+
+@router.post("/refresh-diary/{diary_id}")
+async def refresh_diary_from_file(diary_id: int):
+    """用源 md 文件的最新内容覆盖数据库记录"""
+    db = await get_db()
+    try:
+        cursor = await db.execute(
+            "SELECT source_path FROM diaries WHERE id = ?", (diary_id,)
+        )
+        row = await cursor.fetchone()
+        if not row or not row[0]:
+            raise HTTPException(status_code=400, detail="该日记没有关联的 md 文件")
+
+        source_path = row[0]
+        if not os.path.exists(source_path):
+            raise HTTPException(status_code=404, detail="源文件已被删除")
+
+        try:
+            with open(source_path, "r", encoding="utf-8") as f:
+                content_text = f.read()
+        except UnicodeDecodeError:
+            with open(source_path, "r", encoding="gbk") as f:
+                content_text = f.read()
+
+        title = extract_title(content_text)
+
+        await db.execute(
+            "UPDATE diaries SET content = ?, title = ?, updated_at = datetime('now') WHERE id = ?",
+            (content_text[:10000], title, diary_id),
+        )
+        await db.commit()
+
+        return {"ok": True, "diary_id": diary_id, "title": title,
+                "message": "已从文件刷新内容"}
+    finally:
+        await db.close()
+
+
+@router.get("/md-files", response_model=list[MdFileResponse])
+async def list_md_files():
+    db = await get_db()
+    try:
+        cursor = await db.execute(
+            "SELECT id, diary_id, filename, original_name, file_size, created_at FROM md_files ORDER BY id DESC"
+        )
+        rows = await cursor.fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        await db.close()
+
+
+@router.get("/md-files/{file_id}")
+async def get_md_content(file_id: int):
+    """返回指定 md 文件的文本内容"""
+    db = await get_db()
+    try:
+        cursor = await db.execute(
+            "SELECT stored_path, original_name FROM md_files WHERE id = ?", (file_id,)
+        )
+        row = await cursor.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="文件不存在")
+
+        stored_path = row[0]
+        if not os.path.exists(stored_path):
+            raise HTTPException(status_code=404, detail="文件已被删除")
+
+        with open(stored_path, "r", encoding="utf-8") as f:
+            content = f.read()
+
+        return {"id": file_id, "original_name": row[1], "content": content}
+    finally:
+        await db.close()
