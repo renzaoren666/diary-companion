@@ -1,20 +1,40 @@
 @import "tailwindcss";
-@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@400;500;600;700;900&display=swap');
+
+/* ============================================================
+   设计令牌 · 宣纸 / 墨色 / 朱砂
+   ============================================================ */
+@theme {
+  /* 纸 */
+  --color-paper: #f4f1e8;        /* 宣纸 · 主背景 */
+  --color-card: #fbf9f3;         /* 卡片 · 略亮于纸 */
+  --color-paper-warm: #ece7d8;   /* 暖纸 · 悬停/填充 */
+
+  /* 墨 */
+  --color-ink: #2e2a23;          /* 墨色 · 正文 */
+  --color-ink-light: #6e685b;    /* 淡墨 · 次要 */
+  --color-ink-faint: #a49d8c;    /* 灰墨 · 提示 */
+
+  /* 朱砂 · 印章红（主点缀） */
+  --color-cinnabar: #a63d2a;
+  --color-cinnabar-deep: #8a2f1f;
+  --color-cinnabar-soft: #f1e4dc;
+
+  /* 辅色 */
+  --color-gold: #a9853a;         /* 赭金 */
+  --color-gold-soft: #f3ecd8;
+  --color-bamboo: #5e6f59;       /* 竹青 */
+
+  /* 界线 */
+  --color-line: #e4ddcc;
+  --color-line-strong: #d4cab4;
+
+  /* 字体 */
+  --font-serif: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', Georgia, serif;
+  --font-brush: 'Ma Shan Zheng', 'Noto Serif SC', 'KaiTi', serif;
+}
 
 :root {
-  --ink: #2c2c2c;
-  --ink-light: #6b6b6b;
-  --paper: #faf9f6;
-  --paper-warm: #f5f1eb;
-  --accent: #6366f1;
-  --accent-soft: #eef2ff;
-  --accent-warm: #818cf8;
-  --rose: #f43f5e;
-  --rose-soft: #fff1f2;
-  --gold: #b8860b;
-  --gold-soft: #fefce8;
-  --border: #ebe5df;
-
   /* 显示缩放变量 — 由 JS 运行时更新 */
   --font-scale: 1;
   --ui-scale: 1;
@@ -34,9 +54,13 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  background: var(--paper);
-  color: var(--ink);
+  font-family: var(--font-serif);
+  background-color: var(--color-paper);
+  /* 宣纸纹理：顶部柔光 + 细腻颗粒 */
+  background-image:
+    radial-gradient(ellipse 90% 60% at 50% -10%, rgba(255, 252, 244, 0.85), transparent 62%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23p)' opacity='0.032'/%3E%3C/svg%3E");
+  color: var(--color-ink);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   /* UI 缩放：zoom 不影响布局盒模型，配合 overflow:hidden 无滚动条 */
@@ -47,18 +71,95 @@ body {
   height: 100%;
 }
 
-/* 滚动条 */
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #d4ccc5; border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: #b8a99a; }
-
-/* 日记正文衬线字体 */
-.font-diary {
-  font-family: 'Noto Serif SC', 'SimSun', 'STSong', Georgia, serif;
+/* 文本选中色 · 朱砂淡染 */
+::selection {
+  background: var(--color-cinnabar-soft);
+  color: var(--color-cinnabar-deep);
 }
 
-/* 淡入动画 */
+/* 滚动条 · 暖墨 */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #d3c9b4; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #b9ab8f; }
+
+/* 日记正文衬线（与全局一致，保留语义类名） */
+.font-diary {
+  font-family: var(--font-serif);
+}
+
+/* ============================================================
+   印章 · 朱砂方寸
+   ============================================================ */
+.seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-brush);
+  line-height: 1;
+  background: var(--color-cinnabar);
+  color: #f7efe2;
+  border-radius: 5px;
+  user-select: none;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(247, 239, 226, 0.4),
+    0 1px 3px rgba(46, 42, 35, 0.22);
+  text-shadow: 0 0 1px rgba(247, 239, 226, 0.6);
+}
+
+/* ============================================================
+   富文本（Markdown 渲染）· 衬线书卷排版
+   ============================================================ */
+.md {
+  line-height: 1.85;
+  color: var(--color-ink);
+}
+.md > *:first-child { margin-top: 0; }
+.md > *:last-child { margin-bottom: 0; }
+.md p { margin: 0 0 0.7em; }
+.md h1, .md h2, .md h3, .md h4 {
+  font-weight: 700;
+  color: var(--color-ink);
+  margin: 1.1em 0 0.5em;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+}
+.md h1 { font-size: 1.25em; }
+.md h2 { font-size: 1.15em; }
+.md h3 { font-size: 1.05em; }
+.md ul, .md ol { padding-left: 1.5em; margin: 0.5em 0 0.8em; }
+.md li { margin: 0.3em 0; }
+.md li::marker { color: var(--color-cinnabar); }
+.md strong { font-weight: 700; color: var(--color-ink); }
+.md em { color: var(--color-ink-light); }
+.md a { color: var(--color-cinnabar); text-decoration: underline; text-underline-offset: 3px; }
+.md blockquote {
+  margin: 0.8em 0;
+  padding: 0.2em 0 0.2em 0.9em;
+  border-left: 2px solid var(--color-line-strong);
+  color: var(--color-ink-light);
+}
+.md code {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  background: var(--color-paper-warm);
+  padding: 0.12em 0.4em;
+  border-radius: 4px;
+  font-size: 0.88em;
+}
+.md pre {
+  background: var(--color-paper-warm);
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  padding: 0.8em 1em;
+  overflow-x: auto;
+  margin: 0.8em 0;
+}
+.md pre code { background: transparent; padding: 0; }
+.md hr { border: none; border-top: 1px solid var(--color-line); margin: 1.2em 0; }
+
+/* ============================================================
+   淡入动画
+   ============================================================ */
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(12px); }
   to   { opacity: 1; transform: translateY(0); }

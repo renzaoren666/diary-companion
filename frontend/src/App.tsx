@@ -99,10 +99,10 @@ export default function App() {
 
       <div className="flex-1 flex flex-col min-w-0">
         {/* ===== Top bar ===== */}
-        <div className="h-11 bg-white/80 backdrop-blur-sm border-b border-[var(--border)] flex items-center justify-between px-3 md:px-5 gap-2 shrink-0">
+        <div className="h-12 bg-card/85 backdrop-blur-sm border-b border-line flex items-center justify-between px-3 md:px-5 gap-2 shrink-0">
           <button
             onClick={() => setSidebarOpen(true)}
-            className="md:hidden w-8 h-8 flex items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 transition-colors shrink-0"
+            className="md:hidden w-8 h-8 flex items-center justify-center rounded-lg text-ink-light hover:bg-paper-warm transition-colors shrink-0"
             aria-label="打开菜单"
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -115,7 +115,7 @@ export default function App() {
           {view !== 'empty' && (
             <button
               onClick={handleBack}
-              className="md:hidden text-xs text-gray-500 hover:text-gray-700 px-2 py-1 rounded-lg hover:bg-gray-100 transition-colors"
+              className="md:hidden text-xs text-ink-light hover:text-ink px-2 py-1 rounded-lg hover:bg-paper-warm transition-colors"
             >
               ← 返回
             </button>
@@ -125,14 +125,14 @@ export default function App() {
 
           <button
             onClick={() => setUploadOpen(true)}
-            className="text-xs text-gray-400 hover:text-gray-600 transition-colors px-3 py-1.5 rounded-lg hover:bg-gray-50"
+            className="text-xs tracking-widest text-ink-faint hover:text-cinnabar transition-colors px-3 py-1.5 rounded-lg hover:bg-paper-warm"
           >
             上传
           </button>
 
           <button
             onClick={() => setSettingsOpen(true)}
-            className="text-xs text-gray-400 hover:text-gray-600 transition-colors px-3 py-1.5 rounded-lg hover:bg-gray-50"
+            className="text-xs tracking-widest text-ink-faint hover:text-cinnabar transition-colors px-3 py-1.5 rounded-lg hover:bg-paper-warm"
           >
             设置
           </button>
@@ -142,12 +142,18 @@ export default function App() {
         {view === 'empty' && (
           <div className="flex-1 flex items-center justify-center p-4">
             <div className="text-center animate-fade-up">
-              <div className="text-5xl sm:text-6xl mb-4 sm:mb-5">📔</div>
-              <p className="text-gray-400 text-sm font-medium">
+              <span className="seal w-16 h-16 text-3xl mx-auto mb-6">记</span>
+              <h2 className="font-brush text-3xl text-ink mb-4 tracking-wide">日记陪伴</h2>
+              <div className="flex items-center justify-center gap-3 mb-4">
+                <span className="h-px w-10 bg-line-strong" />
+                <span className="w-1 h-1 rotate-45 bg-cinnabar inline-block" />
+                <span className="h-px w-10 bg-line-strong" />
+              </div>
+              <p className="text-ink-light text-sm tracking-wider">
                 <span className="hidden sm:inline">在左侧选择一篇日记，或新建一篇开始</span>
                 <span className="sm:hidden">点击左上角菜单，选择或新建日记</span>
               </p>
-              <p className="text-gray-300 text-xs mt-2">你的 AI 陪伴者随时准备好倾听</p>
+              <p className="text-ink-faint text-xs mt-2.5 tracking-[0.2em]">你的 AI 陪伴者随时准备好倾听</p>
             </div>
           </div>
         )}
@@ -269,7 +275,7 @@ function FloatingChatWindow({
       {minimized && (
         <button
           onClick={onMinimizeToggle}
-          className="fixed z-50 w-12 h-12 rounded-full bg-indigo-500 text-white shadow-lg hover:bg-indigo-600 hover:shadow-xl transition-all flex items-center justify-center animate-fade-up"
+          className="fixed z-50 w-12 h-12 rounded-full bg-cinnabar text-[#f7efe2] shadow-lg hover:bg-cinnabar-deep hover:shadow-xl transition-all flex items-center justify-center animate-fade-up"
           style={{ left: position.x + size.width / 2 - 24, top: position.y + size.height / 2 - 24 }}
         >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -281,21 +287,21 @@ function FloatingChatWindow({
       {/* 对话框主体 */}
       {!minimized && (
         <div
-          className="fixed z-50 flex flex-col bg-white rounded-2xl shadow-2xl border border-gray-200 overflow-hidden animate-fade-up"
+          className="fixed z-50 flex flex-col bg-card rounded-xl shadow-2xl border border-line overflow-hidden animate-fade-up"
           style={{ left: position.x, top: position.y, width: size.width, height: size.height }}
         >
           {/* 标题栏 — 可拖拽 */}
           <div
-            className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-indigo-50 to-purple-50 border-b border-gray-100 cursor-move select-none shrink-0"
+            className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-cinnabar-soft to-gold-soft border-b border-line cursor-move select-none shrink-0"
             onMouseDown={onHeaderMouseDown}
             onTouchStart={onHeaderMouseDown}
           >
-            <div className="w-2 h-2 rounded-full bg-indigo-400 shrink-0" />
-            <span className="text-xs font-semibold text-indigo-500 flex-1">AI 陪伴者</span>
+            <span className="seal w-4 h-4 text-[10px] rounded-[3px] shrink-0">伴</span>
+            <span className="text-xs font-semibold tracking-widest text-cinnabar flex-1">AI 陪伴者</span>
             {/* 最小化按钮 */}
             <button
               onClick={(e) => { e.stopPropagation(); onMinimizeToggle(); }}
-              className="shrink-0 w-6 h-6 flex items-center justify-center rounded-md text-gray-400 hover:text-gray-600 hover:bg-white/60 transition-colors text-sm leading-none"
+              className="shrink-0 w-6 h-6 flex items-center justify-center rounded-md text-ink-faint hover:text-ink hover:bg-white/60 transition-colors text-sm leading-none"
               title="最小化"
             >
               _
@@ -313,7 +319,7 @@ function FloatingChatWindow({
             onMouseDown={onResizeMouseDown}
             onTouchStart={onResizeMouseDown}
           >
-            <svg className="w-3 h-3 absolute right-0.5 bottom-0.5 text-gray-300 group-hover:text-indigo-400 transition-colors" viewBox="0 0 12 12" fill="currentColor">
+            <svg className="w-3 h-3 absolute right-0.5 bottom-0.5 text-line-strong group-hover:text-cinnabar transition-colors" viewBox="0 0 12 12" fill="currentColor">
               <path d="M10 2v8H2V2h8zm-1 1H3v6h6V3z" opacity="0.3" />
               <path d="M12 0v12H0L12 0z" />
             </svg>

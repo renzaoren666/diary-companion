@@ -60,38 +60,48 @@ export default function Sidebar({ selectedId, onSelect, onNew, onDelete, refresh
 
   const asideContent = (
     <>
-      {/* Header */}
-      <div className="px-5 py-5 border-b border-gray-50">
+      {/* Header · 印章 + 书法题名 */}
+      <div className="px-5 pt-6 pb-5 border-b border-line">
         <div className="flex items-center justify-between">
-          <h1 className="text-lg font-bold text-gray-800 tracking-tight">📔 日记陪伴</h1>
+          <div className="flex items-center gap-2.5">
+            <span className="seal w-9 h-9 text-xl shrink-0">记</span>
+            <h1 className="font-brush text-[26px] leading-none text-ink tracking-wide">日记陪伴</h1>
+          </div>
           {/* 移动端关闭按钮 */}
           <button
             onClick={onClose}
-            className="md:hidden w-7 h-7 flex items-center justify-center rounded-lg text-gray-300 hover:text-gray-500 hover:bg-gray-50 transition-colors"
+            className="md:hidden w-7 h-7 flex items-center justify-center rounded-lg text-ink-faint hover:text-ink-light hover:bg-paper-warm transition-colors"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <path d="M18 6L6 18M6 6l12 12" />
             </svg>
           </button>
         </div>
-        <p className="text-xs text-gray-400 mt-1.5">你的 AI 日记伙伴</p>
+        <p className="text-[11px] text-ink-faint mt-2.5 tracking-[0.25em]">执笔为记 · 与己对话</p>
       </div>
 
       {/* 新建按钮 */}
       <div className="flex gap-2 mx-4 mt-4">
         <button
           onClick={onNew}
-          className="flex-1 px-4 py-2.5 bg-indigo-500 text-white rounded-xl text-sm font-semibold hover:bg-indigo-600 transition-all active:scale-95 shadow-sm"
+          className="flex-1 px-4 py-2.5 bg-cinnabar text-[#f7efe2] rounded-lg text-sm font-semibold tracking-widest hover:bg-cinnabar-deep transition-all active:scale-95 shadow-sm"
         >
-          + 新建日记
+          <span className="mr-1 font-normal">＋</span>新建日记
         </button>
         <button
           onClick={handleScan}
           disabled={scanning}
-          className="shrink-0 px-3 py-2.5 bg-gray-100 text-gray-500 rounded-xl text-xs font-medium hover:bg-gray-200 disabled:opacity-50 transition-all active:scale-95"
+          className="shrink-0 w-10 flex items-center justify-center bg-paper-warm text-ink-light rounded-lg hover:bg-line disabled:opacity-50 transition-all active:scale-95"
           title="扫描 diaries 文件夹"
         >
-          {scanning ? '⏳' : '📂'}
+          {scanning ? (
+            <span className="w-3.5 h-3.5 border-2 border-ink-faint border-t-transparent rounded-full animate-spin" />
+          ) : (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <path d="M21 3v6h-6" />
+            </svg>
+          )}
         </button>
       </div>
 
@@ -100,20 +110,28 @@ export default function Sidebar({ selectedId, onSelect, onNew, onDelete, refresh
         {diaries.map((d) => (
           <div
             key={d.id}
-            className={`group relative w-full text-left rounded-xl mb-0.5 transition-all ${
+            className={`group relative w-full text-left rounded-lg mb-0.5 transition-all ${
               selectedId === d.id
-                ? 'bg-indigo-50/70 text-indigo-700 ring-1 ring-indigo-100'
-                : 'text-gray-600 hover:bg-gray-50'
+                ? 'bg-cinnabar-soft'
+                : 'hover:bg-paper-warm'
             }`}
           >
+            {/* 选中态 · 左侧朱砂条 */}
+            {selectedId === d.id && (
+              <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-6 rounded-full bg-cinnabar" />
+            )}
             <button
               onClick={() => onSelect(d.id)}
-              className="w-full text-left px-3 py-3"
+              className="w-full text-left px-3.5 py-3"
             >
-              <div className="text-xs font-semibold text-gray-400 mb-1">
+              <div className={`text-[11px] mb-1 tracking-wider tabular-nums ${
+                selectedId === d.id ? 'text-cinnabar' : 'text-ink-faint'
+              }`}>
                 {d.date}
               </div>
-              <div className="text-sm font-medium truncate pr-7 leading-snug">
+              <div className={`text-sm truncate pr-7 leading-snug ${
+                selectedId === d.id ? 'text-cinnabar-deep font-semibold' : 'text-ink-light'
+              }`}>
                 {extractPreview(d)}
               </div>
             </button>
@@ -121,7 +139,7 @@ export default function Sidebar({ selectedId, onSelect, onNew, onDelete, refresh
             <button
               onClick={(e) => handleDelete(e, d.id)}
               disabled={deleting === d.id}
-              className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-all disabled:opacity-50"
+              className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center rounded-lg text-ink-faint hover:text-red-600 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-all disabled:opacity-50"
               title="删除日记"
             >
               {deleting === d.id ? (
@@ -136,9 +154,9 @@ export default function Sidebar({ selectedId, onSelect, onNew, onDelete, refresh
         ))}
 
         {diaries.length === 0 && (
-          <div className="text-center mt-12">
-            <div className="text-4xl mb-3">📝</div>
-            <p className="text-xs text-gray-400 leading-relaxed">
+          <div className="text-center mt-14">
+            <div className="font-brush text-4xl text-line-strong mb-3 select-none">空</div>
+            <p className="text-xs text-ink-faint leading-relaxed tracking-wider">
               还没有日记<br />点击上方按钮开始
             </p>
           </div>
@@ -151,7 +169,7 @@ export default function Sidebar({ selectedId, onSelect, onNew, onDelete, refresh
     <>
       {/* === 移动端：抽屉式滑出 === */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-72 bg-white border-r border-[var(--border)] flex flex-col shadow-xl
+        className={`fixed inset-y-0 left-0 z-50 w-72 bg-card border-r border-line flex flex-col shadow-xl
           transform transition-transform duration-300 ease-out
           md:hidden
           ${open ? 'translate-x-0' : '-translate-x-full'}
@@ -161,7 +179,7 @@ export default function Sidebar({ selectedId, onSelect, onNew, onDelete, refresh
       </aside>
 
       {/* === 桌面端：固定侧边栏 === */}
-      <aside className="hidden md:flex w-64 bg-white border-r border-[var(--border)] flex-col h-screen shrink-0">
+      <aside className="hidden md:flex w-64 bg-card border-r border-line flex-col h-screen shrink-0">
         {asideContent}
       </aside>
     </>
