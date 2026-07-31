@@ -177,15 +177,15 @@ export default function ChatPanel({ diaryId, floating }: Props) {
   if (!diaryId) return null;
 
   const rootClass = floating
-    ? 'bg-white h-full flex flex-col'
-    : 'border-t border-[var(--border)] bg-white shrink-0';
+    ? 'bg-card h-full flex flex-col'
+    : 'border-t border-line bg-card shrink-0';
 
   return (
     <div className={rootClass}>
       {/* ---- 对话选择器 ---- */}
-      <div className="flex items-center gap-1.5 px-3 py-1.5 border-b border-gray-50 bg-gray-50/60 shrink-0">
+      <div className="flex items-center gap-1.5 px-3 py-1.5 border-b border-line bg-paper-warm/60 shrink-0">
         {convLoading ? (
-          <div className="flex-1 text-[11px] text-gray-300 px-1">加载对话...</div>
+          <div className="flex-1 text-[11px] text-ink-faint px-1">加载对话...</div>
         ) : (
           <select
             value={activeConversationId ?? ''}
@@ -193,7 +193,7 @@ export default function ChatPanel({ diaryId, floating }: Props) {
               const val = e.target.value;
               if (val) handleSwitchConversation(Number(val));
             }}
-            className="flex-1 text-[11px] sm:text-xs bg-white border border-gray-200 rounded-lg px-2 py-1 text-gray-600 outline-none focus:border-indigo-300 transition-colors min-w-0"
+            className="flex-1 text-[11px] sm:text-xs bg-card border border-line rounded-lg px-2 py-1 text-ink-light outline-none focus:border-cinnabar transition-colors min-w-0"
           >
             {conversations.length === 0 && (
               <option value="" disabled>暂无对话</option>
@@ -207,7 +207,7 @@ export default function ChatPanel({ diaryId, floating }: Props) {
         )}
         <button
           onClick={handleNewConversation}
-          className="shrink-0 w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-lg text-indigo-400 hover:bg-indigo-50 hover:text-indigo-500 transition-colors text-base font-medium leading-none"
+          className="shrink-0 w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-lg text-cinnabar hover:bg-cinnabar-soft hover:text-cinnabar-deep transition-colors text-base font-medium leading-none"
           title="新建对话"
         >
           +
@@ -223,8 +223,8 @@ export default function ChatPanel({ diaryId, floating }: Props) {
                 <div
                   className={`shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-semibold ${
                     m.role === 'user'
-                      ? 'bg-gray-100 text-gray-500'
-                      : 'bg-indigo-100 text-indigo-500'
+                      ? 'bg-paper-warm text-ink-light'
+                      : 'bg-cinnabar-soft text-cinnabar-deep'
                   }`}
                 >
                   {m.role === 'user' ? '我' : 'AI'}
@@ -232,8 +232,8 @@ export default function ChatPanel({ diaryId, floating }: Props) {
                 <div
                   className={`text-[12px] leading-relaxed max-w-[82%] px-3 py-2 rounded-2xl ${
                     m.role === 'user'
-                      ? 'bg-gray-100 text-gray-600 rounded-tr-md'
-                      : 'bg-indigo-50 text-gray-700 rounded-tl-md prose prose-sm max-w-none'
+                      ? 'bg-paper-warm text-ink rounded-tr-md'
+                      : 'bg-cinnabar-soft text-ink rounded-tl-md md'
                   }`}
                 >
                   {m.role === 'assistant' ? (
@@ -247,11 +247,11 @@ export default function ChatPanel({ diaryId, floating }: Props) {
             {/* Thinking 状态指示器 */}
             {thinking && (
               <div className="flex gap-2">
-                <div className="shrink-0 w-6 h-6 rounded-full bg-indigo-100 flex items-center justify-center text-[10px] font-semibold text-indigo-500">
+                <div className="shrink-0 w-6 h-6 rounded-full bg-cinnabar-soft flex items-center justify-center text-[10px] font-semibold text-cinnabar-deep">
                   AI
                 </div>
-                <div className="flex items-center gap-2 bg-indigo-50 text-indigo-400 text-[12px] px-3 py-2 rounded-2xl rounded-tl-md">
-                  <span className="w-3 h-3 border-2 border-indigo-300 border-t-transparent rounded-full animate-spin" />
+                <div className="flex items-center gap-2 bg-cinnabar-soft text-cinnabar-deep text-[12px] px-3 py-2 rounded-2xl rounded-tl-md">
+                  <span className="w-3 h-3 border-2 border-cinnabar border-t-transparent rounded-full animate-spin" />
                   {thinking}
                 </div>
               </div>
@@ -259,14 +259,14 @@ export default function ChatPanel({ diaryId, floating }: Props) {
             {/* loading 初始等待 */}
             {loading && !thinking && messages[messages.length - 1]?.role !== 'assistant' && (
               <div className="flex gap-2">
-                <div className="shrink-0 w-6 h-6 rounded-full bg-indigo-100 flex items-center justify-center text-[10px] font-semibold text-indigo-500">
+                <div className="shrink-0 w-6 h-6 rounded-full bg-cinnabar-soft flex items-center justify-center text-[10px] font-semibold text-cinnabar-deep">
                   AI
                 </div>
-                <div className="bg-indigo-50 text-gray-400 text-[13px] px-3 py-2 rounded-2xl rounded-tl-md">
+                <div className="bg-cinnabar-soft text-ink-faint text-[13px] px-3 py-2 rounded-2xl rounded-tl-md">
                   <span className="inline-flex gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-300 animate-bounce" style={{ animationDelay: '0ms' }} />
-                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-300 animate-bounce" style={{ animationDelay: '150ms' }} />
-                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-300 animate-bounce" style={{ animationDelay: '300ms' }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-cinnabar animate-bounce" style={{ animationDelay: '0ms' }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-cinnabar animate-bounce" style={{ animationDelay: '150ms' }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-cinnabar animate-bounce" style={{ animationDelay: '300ms' }} />
                   </span>
                 </div>
               </div>
@@ -276,13 +276,13 @@ export default function ChatPanel({ diaryId, floating }: Props) {
         )}
 
         {/* ---- 输入区域 ---- */}
-        <div className="flex gap-2 px-3 py-3 border-t border-gray-50 shrink-0">
+        <div className="flex gap-2 px-3 py-3 border-t border-line shrink-0">
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && send()}
             placeholder={messages.length === 0 ? '和 AI 聊聊...' : '继续聊...'}
-            className="flex-1 px-3 py-2 bg-gray-50 border border-gray-100 rounded-xl text-[12px] outline-none focus:bg-white focus:border-indigo-300 transition-all placeholder:text-gray-300"
+            className="flex-1 px-3 py-2 bg-paper-warm border border-line rounded-xl text-[12px] outline-none focus:bg-card focus:border-cinnabar transition-all placeholder:text-ink-faint"
           />
           {loading ? (
             <button
@@ -295,7 +295,7 @@ export default function ChatPanel({ diaryId, floating }: Props) {
             <button
               onClick={send}
               disabled={!input.trim()}
-              className="shrink-0 px-4 py-2 bg-indigo-500 text-white rounded-xl text-[12px] font-semibold hover:bg-indigo-600 disabled:opacity-30 disabled:cursor-not-allowed transition-all active:scale-95 shadow-sm"
+              className="shrink-0 px-4 py-2 bg-cinnabar text-[#f7efe2] rounded-xl text-[12px] font-semibold hover:bg-cinnabar-deep disabled:opacity-30 disabled:cursor-not-allowed transition-all active:scale-95 shadow-sm"
             >
               发送
             </button>
@@ -304,7 +304,7 @@ export default function ChatPanel({ diaryId, floating }: Props) {
 
         {messages.length === 0 && !loading && (
           <div className="text-center py-4">
-            <p className="text-[11px] text-gray-300">
+            <p className="text-[11px] text-ink-faint">
               AI 可以搜索你所有日记并引用相关内容
             </p>
           </div>

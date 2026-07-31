@@ -2,20 +2,10 @@ import { useState, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import type { AnalysisResult } from '../types';
 import { api } from '../api/client';
+import { formatDate } from '../utils/date';
 
 interface Props {
   diaryId: number;
-}
-
-function formatDate(dateStr: string): { day: string; month: string; weekday: string; raw: string } {
-  const d = new Date(dateStr + 'T00:00:00');
-  const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-  return {
-    day: String(d.getDate()).padStart(2, '0'),
-    month: `${d.getFullYear()} / ${String(d.getMonth() + 1).padStart(2, '0')}`,
-    weekday: weekdays[d.getDay()],
-    raw: dateStr,
-  };
 }
 
 export default function ReportView({ diaryId }: Props) {
@@ -111,8 +101,8 @@ export default function ReportView({ diaryId }: Props) {
         {loading && (
           <div className="flex items-center justify-center py-20">
             <div className="flex flex-col items-center gap-3">
-              <div className="w-10 h-10 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
-              <span className="text-sm text-gray-400">加载中...</span>
+              <div className="w-10 h-10 border-2 border-cinnabar border-t-transparent rounded-full animate-spin" />
+              <span className="text-sm text-ink-faint tracking-wider">展信中...</span>
             </div>
           </div>
         )}
@@ -122,12 +112,12 @@ export default function ReportView({ diaryId }: Props) {
           <div className="flex items-center justify-center py-20">
             <div className="text-center max-w-sm">
               <div className="text-4xl mb-4">😕</div>
-              <p className="text-gray-700 font-medium mb-2">加载失败</p>
-              <p className="text-sm text-gray-400 mb-6">{error}</p>
+              <p className="text-ink font-medium mb-2">加载失败</p>
+              <p className="text-sm text-ink-faint mb-6">{error}</p>
               {diaryContent && (
                 <button
                   onClick={handleStartAnalysis}
-                  className="px-6 py-2.5 bg-indigo-500 text-white rounded-xl text-sm font-medium hover:bg-indigo-600 transition-colors shadow-sm"
+                  className="px-6 py-2.5 bg-cinnabar text-[#f7efe2] rounded-xl text-sm font-semibold hover:bg-cinnabar-deep transition-colors shadow-sm"
                 >
                   重试
                 </button>
@@ -136,60 +126,66 @@ export default function ReportView({ diaryId }: Props) {
           </div>
         )}
 
-        {/* ========== 日记原文（可折叠）— 始终显示 ========== */}
-        {!loading && !error && diaryContent && (
-          <details className="bg-white rounded-xl sm:rounded-2xl shadow-sm border border-[var(--border)] overflow-hidden animate-fade-up group">
-            <summary className="px-5 sm:px-8 py-3 sm:py-4 cursor-pointer select-none text-sm font-medium text-gray-400 hover:text-gray-600 transition-colors flex items-center gap-2">
-              <svg className="w-4 h-4 transition-transform duration-200 group-open:rotate-90 text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                <polyline points="9 18 15 12 9 6" />
-              </svg>
-              日记原文
-            </summary>
-            <div className="px-5 sm:px-8 pb-5 sm:pb-6 border-t border-[var(--border)] pt-4 sm:pt-5">
-              <div className="prose prose-sm max-w-none text-gray-600 font-diary leading-relaxed">
-                <ReactMarkdown>{diaryContent}</ReactMarkdown>
-              </div>
-            </div>
-          </details>
-        )}
-
-        {/* ========== 日期标题卡片（始终显示） ========== */}
+        {/* ========== 信笺（日期 + 原文 + 分析）— 始终显示 ========== */}
         {!loading && !error && dateInfo && (
-          <div className="relative bg-white rounded-xl sm:rounded-2xl shadow-md border border-[var(--border)] overflow-hidden animate-fade-up">
-            <div className="flex items-start justify-between p-5 sm:p-8 pb-3 sm:pb-4">
+          <article className="relative bg-card rounded-xl sm:rounded-2xl shadow-md border border-line overflow-hidden">
+            {/* 顶部朱砂栏 */}
+            <div className="h-1 bg-gradient-to-r from-cinnabar to-gold" />
+
+            {/* 信头 */}
+            <header className="flex items-start justify-between px-5 sm:px-8 pt-5 sm:pt-7 pb-2 sm:pb-3">
               <div className="group cursor-pointer" onClick={openDateEditor} title="点击修改日期">
-                <div className="text-5xl sm:text-7xl font-bold text-gray-800 tracking-tight leading-none group-hover:text-indigo-500 transition-colors">
+                <div className="text-5xl sm:text-7xl font-bold text-ink tracking-tight leading-none group-hover:text-cinnabar transition-colors">
                   {dateInfo.day}
                 </div>
                 <div className="flex items-center gap-2 mt-1.5 sm:mt-2">
-                  <span className="text-xs sm:text-sm text-gray-400 font-medium tracking-wide group-hover:text-indigo-400 transition-colors">
+                  <span className="text-xs sm:text-sm text-ink-faint font-medium tracking-wide group-hover:text-cinnabar transition-colors">
                     {dateInfo.month}
                   </span>
-                  <span className="w-1 h-1 rounded-full bg-indigo-300 group-hover:bg-indigo-400 transition-colors" />
-                  <span className="text-xs sm:text-sm text-indigo-400 font-medium group-hover:text-indigo-500 transition-colors">{dateInfo.weekday}</span>
+                  <span className="w-1 h-1 rotate-45 bg-cinnabar inline-block" />
+                  <span className="text-xs sm:text-sm text-cinnabar font-medium group-hover:text-cinnabar-deep transition-colors">{dateInfo.weekday}</span>
                 </div>
               </div>
 
-              {analysis && (
-                <span className="px-2.5 py-1 sm:px-3 sm:py-1.5 bg-indigo-50 text-indigo-500 text-[11px] sm:text-xs font-medium rounded-full">
-                  AI 分析
-                </span>
-              )}
-              {notAnalyzed && !analyzing && (
-                <span className="px-2.5 py-1 sm:px-3 sm:py-1.5 bg-gray-50 text-gray-400 text-[11px] sm:text-xs font-medium rounded-full">
-                  待分析
-                </span>
-              )}
-            </div>
+              <div className="flex flex-col items-end gap-1.5 shrink-0">
+                {analysis && (
+                  <span className="px-2.5 py-1 sm:px-3 sm:py-1.5 bg-cinnabar-soft text-cinnabar-deep text-[11px] sm:text-xs font-medium rounded-full">
+                    AI 分析
+                  </span>
+                )}
+                {notAnalyzed && !analyzing && (
+                  <span className="px-2.5 py-1 sm:px-3 sm:py-1.5 bg-paper-warm text-ink-faint text-[11px] sm:text-xs font-medium rounded-full">
+                    待分析
+                  </span>
+                )}
+              </div>
+            </header>
+
+            {/* 日记原文（可折叠） */}
+            {diaryContent && (
+              <details className="group border-t border-dashed border-line mt-2">
+                <summary className="px-5 sm:px-8 py-3 cursor-pointer select-none text-sm font-medium text-ink-faint hover:text-ink transition-colors flex items-center gap-2">
+                  <svg className="w-4 h-4 transition-transform duration-200 group-open:rotate-90 text-ink-faint" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                    <polyline points="9 18 15 12 9 6" />
+                  </svg>
+                  日记原文
+                </summary>
+                <div className="px-5 sm:px-8 pb-5 sm:pb-6 pt-3 sm:pt-4">
+                  <div className="md font-diary">
+                    <ReactMarkdown>{diaryContent}</ReactMarkdown>
+                  </div>
+                </div>
+              </details>
+            )}
 
             {/* ---- 分析中 ---- */}
             {analyzing && (
               <div className="px-5 sm:px-8 pb-8 sm:pb-10">
-                <div className="border-t border-dashed border-[var(--border)] pt-8 sm:pt-10">
+                <div className="border-t border-dashed border-line pt-8 sm:pt-10">
                   <div className="text-center">
-                    <div className="w-10 h-10 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-                    <p className="text-gray-500 font-medium text-sm">AI 正在认真阅读你的日记...</p>
-                    <p className="text-xs text-gray-400 mt-1">这可能需要几秒钟</p>
+                    <div className="w-10 h-10 border-2 border-cinnabar border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+                    <p className="text-ink-light font-medium text-sm">AI 正在认真阅读你的日记...</p>
+                    <p className="text-xs text-ink-faint mt-1">这可能需要几秒钟</p>
                   </div>
                 </div>
               </div>
@@ -198,16 +194,16 @@ export default function ReportView({ diaryId }: Props) {
             {/* ---- 未分析 ---- */}
             {notAnalyzed && !analyzing && (
               <div className="px-5 sm:px-8 pb-8 sm:pb-10">
-                <div className="border-t border-dashed border-[var(--border)] pt-8 sm:pt-10">
+                <div className="border-t border-dashed border-line pt-8 sm:pt-10">
                   <div className="text-center">
                     <div className="text-4xl sm:text-5xl mb-4">🔍</div>
-                    <p className="text-gray-700 font-medium mb-2">这篇日记还没有 AI 分析</p>
-                    <p className="text-sm text-gray-400 mb-5 leading-relaxed">
+                    <p className="text-ink font-medium mb-2">这篇日记还没有 AI 分析</p>
+                    <p className="text-sm text-ink-faint mb-5 leading-relaxed">
                       让 AI 陪伴者阅读你的日记，提炼关键词语、挖掘深层线索，<br className="hidden sm:inline" />并送上温暖的回应与陪伴
                     </p>
                     <button
                       onClick={handleStartAnalysis}
-                      className="px-6 sm:px-8 py-2.5 sm:py-3 bg-indigo-500 text-white rounded-xl text-sm font-semibold hover:bg-indigo-600 transition-all shadow-md hover:shadow-lg active:scale-95"
+                      className="px-6 sm:px-8 py-2.5 sm:py-3 bg-cinnabar text-[#f7efe2] rounded-xl text-sm font-semibold hover:bg-cinnabar-deep transition-all shadow-md hover:shadow-lg active:scale-95"
                     >
                       ✨ 开始 AI 分析
                     </button>
@@ -226,7 +222,7 @@ export default function ReportView({ diaryId }: Props) {
                       {keywords.map((kw, i) => (
                         <span
                           key={i}
-                          className="px-3 sm:px-4 py-1.5 sm:py-2 bg-[var(--accent-soft)] text-indigo-600 rounded-full text-xs sm:text-sm font-medium tracking-wide"
+                          className="px-3 sm:px-4 py-1.5 sm:py-2 bg-cinnabar-soft text-cinnabar-deep rounded-full text-xs sm:text-sm font-medium tracking-wide"
                         >
                           {kw}
                         </span>
@@ -235,28 +231,28 @@ export default function ReportView({ diaryId }: Props) {
                   </div>
                 )}
 
-                <div className="mx-5 sm:mx-8 border-t border-dashed border-[var(--border)]" />
+                <div className="mx-5 sm:mx-8 border-t border-dashed border-line" />
 
                 {/* 洞察 */}
                 <div className="px-5 sm:px-8 py-4 sm:py-6 animate-fade-up animate-fade-up-2">
-                  <h3 className="flex items-center gap-2 text-[10px] sm:text-xs font-semibold text-gray-400 uppercase tracking-widest mb-3 sm:mb-4">
-                    <span className="w-1 h-3 sm:h-4 rounded-full bg-amber-400 inline-block" />
+                  <h3 className="flex items-center gap-2 text-[10px] sm:text-xs font-semibold text-ink-faint uppercase tracking-widest mb-3 sm:mb-4">
+                    <span className="w-1 h-3 sm:h-4 rounded-full bg-gold inline-block" />
                     洞察
                   </h3>
-                  <div className="text-[13px] sm:text-sm text-gray-600 leading-relaxed whitespace-pre-wrap font-diary">
+                  <div className="text-[13px] sm:text-sm text-ink-light leading-relaxed whitespace-pre-wrap font-diary">
                     {analysis.clues}
                   </div>
                 </div>
 
-                <div className="mx-5 sm:mx-8 border-t border-dashed border-[var(--border)]" />
+                <div className="mx-5 sm:mx-8 border-t border-dashed border-line" />
 
                 {/* 建议与安慰 */}
                 <div className="px-5 sm:px-8 py-4 sm:py-6 animate-fade-up animate-fade-up-3">
-                  <h3 className="flex items-center gap-2 text-[10px] sm:text-xs font-semibold text-gray-400 uppercase tracking-widest mb-3 sm:mb-4">
-                    <span className="w-1 h-3 sm:h-4 rounded-full bg-rose-400 inline-block" />
+                  <h3 className="flex items-center gap-2 text-[10px] sm:text-xs font-semibold text-ink-faint uppercase tracking-widest mb-3 sm:mb-4">
+                    <span className="w-1 h-3 sm:h-4 rounded-full bg-cinnabar inline-block" />
                     建议与安慰
                   </h3>
-                  <div className="text-[13px] sm:text-sm text-gray-600 leading-relaxed whitespace-pre-wrap font-diary">
+                  <div className="text-[13px] sm:text-sm text-ink-light leading-relaxed whitespace-pre-wrap font-diary">
                     {analysis.advice}
                   </div>
                 </div>
@@ -264,17 +260,17 @@ export default function ReportView({ diaryId }: Props) {
                 {/* 名言 */}
                 {analysis.quote && (
                   <>
-                    <div className="mx-5 sm:mx-8 border-t border-dashed border-[var(--border)]" />
+                    <div className="mx-5 sm:mx-8 border-t border-dashed border-line" />
                     <div className="px-5 sm:px-8 py-4 sm:py-6 animate-fade-up animate-fade-up-4">
-                      <div className="relative bg-gradient-to-r from-amber-50 to-orange-50 rounded-xl sm:rounded-2xl p-4 sm:p-6 border border-amber-100/60">
-                        <span className="absolute -top-2 sm:-top-3 -left-1 sm:-left-1 text-4xl sm:text-5xl text-amber-200 select-none leading-none">
+                      <div className="relative bg-gold-soft rounded-xl sm:rounded-2xl p-4 sm:p-6 border border-line">
+                        <span className="absolute -top-2 sm:-top-3 -left-1 sm:-left-1 text-4xl sm:text-5xl text-gold select-none leading-none">
                           &ldquo;
                         </span>
-                        <blockquote className="relative text-[13px] sm:text-base text-gray-600 italic leading-relaxed font-diary pt-1 sm:pt-2 pl-1 sm:pl-2">
+                        <blockquote className="relative text-[13px] sm:text-base text-ink-light italic leading-relaxed font-diary pt-1 sm:pt-2 pl-1 sm:pl-2">
                           {analysis.quote}
                         </blockquote>
                         {analysis.quote_author && (
-                          <p className="text-right text-[11px] sm:text-xs text-gray-400 mt-2 sm:mt-3 font-medium tracking-wide pr-0 sm:pr-1">
+                          <p className="text-right text-[11px] sm:text-xs text-ink-faint mt-2 sm:mt-3 font-medium tracking-wide pr-0 sm:pr-1">
                             —— {analysis.quote_author}
                           </p>
                         )}
@@ -284,7 +280,7 @@ export default function ReportView({ diaryId }: Props) {
                 )}
               </>
             )}
-          </div>
+          </article>
         )}
 
         {/* ---- 重新分析 ---- */}
@@ -292,7 +288,7 @@ export default function ReportView({ diaryId }: Props) {
           <div className="text-center pb-2 sm:pb-4">
             <button
               onClick={handleStartAnalysis}
-              className="text-xs text-gray-400 hover:text-indigo-500 transition-colors underline underline-offset-4"
+              className="text-xs text-ink-faint hover:text-cinnabar transition-colors underline underline-offset-4"
             >
               重新分析
             </button>
@@ -301,26 +297,26 @@ export default function ReportView({ diaryId }: Props) {
 
         {/* ---- 日期修改弹窗 ---- */}
         {editingDate && (
-          <div className="fixed inset-0 bg-black/20 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => setEditingDate(false)}>
-            <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 animate-fade-up" onClick={(e) => e.stopPropagation()}>
-              <h3 className="text-base font-bold text-gray-800 mb-4">修改日期</h3>
+          <div className="fixed inset-0 bg-ink/20 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => setEditingDate(false)}>
+            <div className="bg-card rounded-2xl shadow-xl border border-line w-full max-w-sm p-6 animate-fade-up" onClick={(e) => e.stopPropagation()}>
+              <h3 className="text-base font-bold text-ink mb-4">修改日期</h3>
               <input
                 type="date"
                 value={newDate}
                 onChange={(e) => setNewDate(e.target.value)}
-                className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm outline-none focus:border-indigo-300 transition-colors mb-4"
+                className="w-full px-4 py-2.5 bg-card border border-line rounded-xl text-sm text-ink outline-none focus:border-cinnabar transition-colors mb-4"
               />
               <div className="flex gap-3 justify-end">
                 <button
                   onClick={() => setEditingDate(false)}
-                  className="px-4 py-2 text-sm text-gray-500 hover:text-gray-700 rounded-xl transition-colors"
+                  className="px-4 py-2 text-sm text-ink-faint hover:text-ink-light rounded-xl transition-colors"
                 >
                   取消
                 </button>
                 <button
                   onClick={handleSaveDate}
                   disabled={dateSaving || !newDate}
-                  className="px-5 py-2 bg-indigo-500 text-white rounded-xl text-sm font-semibold hover:bg-indigo-600 disabled:opacity-40 transition-all"
+                  className="px-5 py-2 bg-cinnabar text-[#f7efe2] rounded-xl text-sm font-semibold hover:bg-cinnabar-deep disabled:opacity-40 transition-all"
                 >
                   {dateSaving ? '保存中...' : '保存'}
                 </button>

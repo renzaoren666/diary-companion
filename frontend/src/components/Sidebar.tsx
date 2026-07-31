@@ -4,7 +4,7 @@ import { api } from '../api/client';
 
 interface Props {
   selectedId: number | null;
-  onSelect: (id: number) => void;
+  onSelect: (id: number, date: string) => void;
   onNew: () => void;
   onDelete: (id: number) => void;
   refreshKey: number;
@@ -121,7 +121,7 @@ export default function Sidebar({ selectedId, onSelect, onNew, onDelete, refresh
               <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-6 rounded-full bg-cinnabar" />
             )}
             <button
-              onClick={() => onSelect(d.id)}
+              onClick={() => onSelect(d.id, d.date)}
               className="w-full text-left px-3.5 py-3"
             >
               <div className={`text-[11px] mb-1 tracking-wider tabular-nums ${

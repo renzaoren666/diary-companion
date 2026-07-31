@@ -5,8 +5,12 @@ import ReportView from './components/ReportView';
 import ChatPanel from './components/ChatPanel';
 import SettingsModal from './components/SettingsModal';
 import UploadModal from './components/UploadModal';
+import EnvelopeOverlay from './components/EnvelopeOverlay';
 
 type View = 'empty' | 'editor' | 'report';
+
+/** 书信展开动画总时长（与 index.css 时间线一致） */
+const REVEAL_MS = 1500;
 
 export default function App() {
   const [view, setView] = useState<View>('empty');
@@ -16,11 +20,30 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
 
-  const handleSelect = useCallback((id: number) => {
+  // ---- 书信展开动画状态（可打断：切换日记时定时器重置 + keyed 重挂载） ----
+  const [revealing, setRevealing] = useState(false);
+  const [revealDate, setRevealDate] = useState<string | null>(null);
+  const revealTimerRef = useRef<number | null>(null);
+
+  const startReveal = useCallback((date?: string | null) => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    setRevealDate(date ?? null);
+    setRevealing(true);
+    if (revealTimerRef.current) window.clearTimeout(revealTimerRef.current);
+    revealTimerRef.current = window.setTimeout(() => setRevealing(false), REVEAL_MS);
+  }, []);
+
+  // 卸载时清理定时器（幂等，StrictMode 安全）
+  useEffect(() => () => {
+    if (revealTimerRef.current) window.clearTimeout(revealTimerRef.current);
+  }, []);
+
+  const handleSelect = useCallback((id: number, date: string) => {
     setSelectedId(id);
     setView('report');
     setSidebarOpen(false);
-  }, []);
+    startReveal(date);
+  }, [startReveal]);
 
   const handleNew = useCallback(() => {
     setSelectedId(null);
@@ -36,17 +59,19 @@ export default function App() {
     setRefreshKey((k) => k + 1);
   }, [selectedId]);
 
-  const handleSaved = useCallback((id: number) => {
+  const handleSaved = useCallback((id: number, date: string) => {
     setSelectedId(id);
     setView('report');
     setRefreshKey((k) => k + 1);
-  }, []);
+    startReveal(date);
+  }, [startReveal]);
 
   const handleUploaded = useCallback((id: number) => {
     setSelectedId(id);
     setView('report');
     setRefreshKey((k) => k + 1);
-  }, []);
+    startReveal(null); // 上传结果无日期 → 信封回退文案
+  }, [startReveal]);
 
   const handleBack = useCallback(() => {
     setSelectedId(null);
@@ -161,12 +186,20 @@ export default function App() {
         {view === 'editor' && <DiaryEditor onSaved={handleSaved} />}
 
         {view === 'report' && selectedId && (
-          <ReportView diaryId={selectedId} />
+          <div
+            key={selectedId}
+            className={`flex-1 min-h-0 flex flex-col ${revealing ? 'letter-rise' : ''}`}
+          >
+            <ReportView diaryId={selectedId} />
+          </div>
         )}
 
         <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
         <UploadModal open={uploadOpen} onClose={() => setUploadOpen(false)} onUploaded={handleUploaded} />
       </div>
+
+      {/* ===== 书信展开动画层（z-30：内容之上、弹窗/聊天之下，不拦截交互） ===== */}
+      {revealing && <EnvelopeOverlay date={revealDate} />}
 
       {/* ===== 浮动 AI 对话框 ===== */}
       {view === 'report' && selectedId && (

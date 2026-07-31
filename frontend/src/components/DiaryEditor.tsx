@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api } from '../api/client';
 
 interface Props {
-  onSaved: (id: number) => void;
+  onSaved: (id: number, date: string) => void;
 }
 
 export default function DiaryEditor({ onSaved }: Props) {
@@ -16,7 +16,7 @@ export default function DiaryEditor({ onSaved }: Props) {
     try {
       const diary = await api.createDiary({ content, date });
       setContent('');
-      onSaved(diary.id);
+      onSaved(diary.id, date);
     } catch (e) {
       alert((e as Error).message);
     } finally {
