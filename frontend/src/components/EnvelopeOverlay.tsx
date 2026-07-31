@@ -20,22 +20,22 @@ export default function EnvelopeOverlay({ date }: Props) {
         <div className="env-letter">
           {info ? (
             <>
-              <span style={{ fontSize: 44, fontWeight: 700, color: 'var(--color-ink)', lineHeight: 1 }}>
+              <span style={{ fontSize: 52, fontWeight: 700, color: 'var(--color-ink)', lineHeight: 1 }}>
                 {info.day}
               </span>
-              <span style={{ fontSize: 11, color: 'var(--color-ink-faint)', letterSpacing: '0.25em' }}>
+              <span style={{ fontSize: 12, color: 'var(--color-ink-faint)', letterSpacing: '0.25em' }}>
                 {info.month} · {info.weekday}
               </span>
-              <span style={{ fontSize: 10, color: 'var(--color-ink-faint)', letterSpacing: '0.3em' }}>
+              <span style={{ fontSize: 11, color: 'var(--color-ink-faint)', letterSpacing: '0.3em' }}>
                 收信日期
               </span>
             </>
           ) : (
             <>
-              <span style={{ fontFamily: 'var(--font-brush)', fontSize: 40, color: 'var(--color-cinnabar)', lineHeight: 1 }}>
+              <span style={{ fontFamily: 'var(--font-brush)', fontSize: 48, color: 'var(--color-cinnabar)', lineHeight: 1 }}>
                 信
               </span>
-              <span style={{ fontSize: 11, color: 'var(--color-ink-faint)', letterSpacing: '0.3em' }}>
+              <span style={{ fontSize: 12, color: 'var(--color-ink-faint)', letterSpacing: '0.3em' }}>
                 新收来书
               </span>
             </>

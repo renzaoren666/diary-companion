@@ -10,7 +10,7 @@ import EnvelopeOverlay from './components/EnvelopeOverlay';
 type View = 'empty' | 'editor' | 'report';
 
 /** 书信展开动画总时长（与 index.css 时间线一致） */
-const REVEAL_MS = 1500;
+const REVEAL_MS = 2300;
 
 export default function App() {
   const [view, setView] = useState<View>('empty');
