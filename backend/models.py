@@ -86,7 +86,8 @@ class ChatMessageResponse(BaseModel):
 
 
 class SettingsUpdate(BaseModel):
-    deepseek_api_key: str
+    deepseek_api_key: Optional[str] = None
+    md_storage_dir: Optional[str] = None
 
 
 class MdFileResponse(BaseModel):

@@ -74,7 +74,7 @@ export default function SettingsModal({ open, onClose }: Props) {
     if (!apiKey.trim()) return;
     setSaving(true);
     try {
-      await api.updateSettings(apiKey.trim());
+      await api.updateSettings({ deepseek_api_key: apiKey.trim() });
       setMsg('API Key 已保存');
       setApiKey('');
       setSettings({ ...settings, has_api_key: true });
@@ -82,6 +82,28 @@ export default function SettingsModal({ open, onClose }: Props) {
       setMsg(`保存失败：${(e as Error).message}`);
     } finally {
       setSaving(false);
+    }
+  };
+
+  // ---- 日记存储文件夹 ----
+  const [mdDirInput, setMdDirInput] = useState('');
+  const [savingDir, setSavingDir] = useState(false);
+  const [dirMsg, setDirMsg] = useState('');
+
+  const handleSaveDir = async () => {
+    if (!mdDirInput.trim()) return;
+    setSavingDir(true);
+    setDirMsg('');
+    try {
+      const path = mdDirInput.trim();
+      await api.updateSettings({ md_storage_dir: path });
+      const updated = await api.getSettings();
+      setSettings(updated);
+      setDirMsg('日记文件夹已更新');
+    } catch (e) {
+      setDirMsg(`保存失败：${(e as Error).message}`);
+    } finally {
+      setSavingDir(false);
     }
   };
 
@@ -217,6 +239,52 @@ export default function SettingsModal({ open, onClose }: Props) {
           </p>
         )}
         </div>{/* ---- /API 设置 ---- */}
+
+        {/* ---- 日记存储 ---- */}
+        <div className="border-t border-line pt-5 sm:pt-6 mb-5 sm:mb-6">
+          <label className="block text-[11px] sm:text-xs font-semibold text-ink-faint uppercase tracking-wider mb-3">
+            📂 日记存储
+          </label>
+
+          <label className="block text-[11px] sm:text-xs font-semibold text-ink-faint uppercase tracking-wider mb-1.5">
+            日记文件夹路径
+          </label>
+          <div className="w-full px-3 sm:px-4 py-2 sm:py-2.5 border border-line rounded-xl text-[12px] sm:text-[13px] text-ink-light bg-paper-warm mb-2 select-none break-all leading-relaxed">
+            {settings.md_storage_dir || '默认：项目根目录 /diaries'}
+          </div>
+
+          <input
+            type="text"
+            value={mdDirInput}
+            onChange={(e) => setMdDirInput(e.target.value)}
+            placeholder="例如 D:\我的日记  （留空则不修改）"
+            className="w-full px-3 sm:px-4 py-2 sm:py-2.5 bg-card border border-line rounded-xl text-[13px] sm:text-sm text-ink-light outline-none focus:border-cinnabar focus:ring-2 focus:ring-cinnabar-soft transition-all mb-2 placeholder:text-ink-faint"
+          />
+
+          <p className="text-[11px] text-ink-faint leading-relaxed mb-3">
+            导入/新建的 .md 日记文件会自动保存到该文件夹中，方便同步软件直接挂载
+          </p>
+
+          {dirMsg && (
+            <p
+              className={`text-xs mb-3 px-3 py-2 rounded-lg ${
+                dirMsg.includes('失败')
+                  ? 'text-red-500 bg-red-50'
+                  : 'text-green-600 bg-green-50'
+              }`}
+            >
+              {dirMsg}
+            </p>
+          )}
+
+          <button
+            onClick={handleSaveDir}
+            disabled={savingDir || !mdDirInput.trim()}
+            className="px-5 py-2.5 bg-cinnabar text-[#f7efe2] rounded-xl text-[13px] sm:text-sm font-semibold hover:bg-cinnabar-deep disabled:opacity-30 disabled:cursor-not-allowed transition-all active:scale-95 shadow-sm"
+          >
+            {savingDir ? '保存中...' : '保存文件夹'}
+          </button>
+        </div>
 
         <div className="flex gap-3 justify-end">
           <button

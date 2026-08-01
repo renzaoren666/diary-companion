@@ -122,10 +122,10 @@ export const api = {
 
   getSettings: () => request<AppSettings>('/settings'),
 
-  updateSettings: (deepseek_api_key: string) =>
+  updateSettings: (data: { deepseek_api_key?: string; md_storage_dir?: string }) =>
     request<{ ok: boolean }>('/settings', {
       method: 'PUT',
-      body: JSON.stringify({ deepseek_api_key }),
+      body: JSON.stringify(data),
     }),
 
   uploadMd: (file: File) => {
@@ -151,6 +151,10 @@ export const api = {
   /** 扫描 diaries/ 文件夹，导入未被收录的 md 文件 */
   scanDiaries: () =>
     request<{ ok: boolean; imported: number; skipped: number; message: string }>('/scan-diaries', { method: 'POST' }),
+
+  /** 完整同步：让日记列表与 diaries/ 文件夹完全一致（新增/更新/删除） */
+  syncDiaries: () =>
+    request<{ ok: boolean; imported: number; updated: number; deleted: number; skipped: number; message: string }>('/sync-diaries', { method: 'POST' }),
 
   /** 从源文件刷新日记内容 */
   refreshDiary: (id: number) =>

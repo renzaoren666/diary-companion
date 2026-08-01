@@ -242,7 +242,8 @@ body {
   animation: envFadeIn 0.3s ease-out both, envFadeOut 0.5s ease-in 1.8s both;
 }
 @media (min-width: 768px) {
-  .env-overlay { left: 256px; } /* 桌面端：避让固定侧边栏 w-64 */
+  /* 桌面端：避让固定侧边栏 w-64（用 rem，随文字缩放同步，避免纸幕盖住侧边栏） */
+  .env-overlay { left: 16rem; }
 }
 
 /* 信封本体（中式竖式） */

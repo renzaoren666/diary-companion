@@ -76,6 +76,7 @@ export interface AppSettings {
   deepseek_api_key?: string;
   deepseek_model?: string;
   has_api_key?: boolean;
+  md_storage_dir?: string;
 }
 
 // ---- 对话管理 ----

@@ -1,13 +1,14 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 from fastapi.responses import RedirectResponse
 from database import init_db, get_db
 from config import settings
+from static_mount import set_app, remount_diaries
 from routers import diaries, analyze, chat, settings as settings_router, md_files, agent_chat, conversations
 from services.embeddings import index_diary, count_indexed, get_indexed_diary_ids
 import asyncio
+import os
 import logging
 
 logger = logging.getLogger("uvicorn")
@@ -18,12 +19,19 @@ async def lifespan(app: FastAPI):
     await init_db()
     db = await get_db()
     try:
-        cursor = await db.execute("SELECT value FROM settings WHERE key = 'deepseek_api_key'")
-        row = await cursor.fetchone()
-        if row:
-            settings.deepseek_api_key = row[0]
+        # 从数据库加载持久化的设置（API Key、日记存储目录等）
+        cursor = await db.execute("SELECT key, value FROM settings")
+        rows = await cursor.fetchall()
+        for key, value in rows:
+            if key == "deepseek_api_key":
+                settings.deepseek_api_key = value
+            elif key == "md_storage_dir":
+                settings.md_storage_dir = value
     finally:
         await db.close()
+
+    # 将 /diaries 静态路由挂载到（可能自定义的）日记目录
+    remount_diaries()
 
     # 启动时批量索引未索引的日记
     asyncio.create_task(_index_pending_diaries())
@@ -85,8 +93,8 @@ app.include_router(md_files.router)
 app.include_router(agent_chat.router)
 app.include_router(conversations.router)
 
-# 挂载日记源文件目录为静态资源，方便外部同步软件和直接 HTTP 访问
-app.mount("/diaries", StaticFiles(directory=settings.md_storage_dir), name="diaries")
+# 绑定 app，/diaries 静态目录在 lifespan 中挂载（支持用户自定义目录）
+set_app(app)
 
 
 

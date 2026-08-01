@@ -17,8 +17,22 @@ export default function Sidebar({ selectedId, onSelect, onNew, onDelete, refresh
   const [deleting, setDeleting] = useState<number | null>(null);
   const [scanning, setScanning] = useState(false);
 
-  const loadDiaries = () => {
-    api.listDiaries().then(setDiaries).catch(console.error);
+  const loadDiaries = (sync = true) => {
+    const apply = () => api.listDiaries().then(setDiaries).catch(console.error);
+    if (!sync) {
+      apply();
+      return;
+    }
+    // 先与文件夹完整同步（新增/更新/删除），再加载列表，保证列表与文件夹一致
+    api
+      .syncDiaries()
+      .then((r) => {
+        if (r.imported || r.updated || r.deleted) {
+          console.log('[sync]', r.message);
+        }
+      })
+      .catch(() => { /* 同步失败不阻塞列表加载 */ })
+      .finally(apply);
   };
 
   useEffect(() => {
@@ -43,11 +57,11 @@ export default function Sidebar({ selectedId, onSelect, onNew, onDelete, refresh
   const handleScan = async () => {
     setScanning(true);
     try {
-      const result = await api.scanDiaries();
+      const result = await api.syncDiaries();
       alert(result.message);
-      loadDiaries();
+      loadDiaries(false); // 已同步过，直接加载
     } catch (e) {
-      alert('扫描失败：' + (e as Error).message);
+      alert('同步失败：' + (e as Error).message);
     } finally {
       setScanning(false);
     }

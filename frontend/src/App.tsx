@@ -108,7 +108,9 @@ export default function App() {
   useEffect(() => {
     if (view === 'report' && selectedId) {
       if (!initRef.current) {
-        const sidebarW = window.innerWidth >= 768 ? 256 : 0;
+        // 侧边栏 w-64 = 16rem，随文字缩放（html font-size）同步，避免聊天框压住侧边栏
+        const htmlFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+        const sidebarW = window.innerWidth >= 768 ? 16 * htmlFontSize : 0;
         const w = Math.min(420, window.innerWidth - sidebarW - 20);
         const h = Math.min(420, window.innerHeight - 80);
         setChatPos({ x: Math.max(sidebarW + 8, window.innerWidth - w - 12), y: window.innerHeight - h - 50 });

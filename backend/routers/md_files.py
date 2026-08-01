@@ -1,11 +1,12 @@
 import os
-import shutil
+import asyncio
 from pathlib import Path
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException
+from fastapi import APIRouter, UploadFile, File, HTTPException
 from database import get_db
 from config import settings
 from models import MdFileResponse
 from services.title_extractor import extract_title
+from services.embeddings import index_diary, delete_diary_index
 
 router = APIRouter(prefix="/api", tags=["md-files"])
 
@@ -193,6 +194,118 @@ async def scan_diaries_folder():
         await db.commit()
         return {"ok": True, "imported": imported, "skipped": skipped,
                 "message": f"成功导入 {imported} 篇，跳过 {skipped} 篇（已存在或为空）"}
+    finally:
+        await db.close()
+
+
+def _read_text_file(path: str) -> str:
+    """读取文本文件，兼容 utf-8 / gbk 编码"""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return f.read()
+    except UnicodeDecodeError:
+        with open(path, "r", encoding="gbk") as f:
+            return f.read()
+
+
+@router.post("/sync-diaries")
+async def sync_diaries_folder():
+    """
+    完整同步：让日记列表与 diaries/ 文件夹完全一致（以文件夹为数据源）。
+    - 新增：文件夹中未导入的 .md 文件 → 创建日记记录
+    - 更新：文件 mtime 新于库记录且内容不同 → 以文件内容更新日记
+    - 删除：库记录对应文件已不在文件夹中 → 删除日记（级联删除分析/聊天）
+    返回各项统计；对新增/更新重建向量索引，对删除清理索引。
+    """
+    from datetime import datetime, timezone
+
+    if not os.path.isdir(settings.md_storage_dir):
+        return {"ok": True, "imported": 0, "updated": 0, "deleted": 0, "skipped": 0,
+                "message": "diaries 目录不存在"}
+
+    db = await get_db()
+    imported = updated = deleted = skipped = 0
+    try:
+        # 现有带源文件的日记：normpath(source_path) -> 记录
+        cursor = await db.execute(
+            "SELECT id, source_path, content, updated_at FROM diaries WHERE source_path IS NOT NULL"
+        )
+        rows = await cursor.fetchall()
+        by_path: dict[str, dict] = {}
+        for r in rows:
+            by_path[os.path.normpath(r[1])] = {
+                "id": r[0], "content": r[2], "updated_at": r[3],
+            }
+        seen = set()
+
+        files = sorted(os.listdir(settings.md_storage_dir))
+        for fname in files:
+            if os.path.splitext(fname)[1].lower() not in ALLOWED_EXTENSIONS:
+                continue
+            stored_path = os.path.join(settings.md_storage_dir, fname)
+            norm = os.path.normpath(stored_path)
+            seen.add(norm)
+            rec = by_path.get(norm)
+
+            content_text = _read_text_file(stored_path)
+            if not content_text.strip():
+                skipped += 1
+                continue
+            file_size = os.path.getsize(stored_path)
+            file_mtime = os.path.getmtime(stored_path)
+
+            if rec is None:
+                # ---- 新增导入 ----
+                from datetime import datetime as dt
+                ctime = os.path.getctime(stored_path)
+                date_str = dt.fromtimestamp(ctime).strftime("%Y-%m-%d")
+                title = os.path.splitext(fname)[0]
+                cursor = await db.execute(
+                    "INSERT INTO diaries (content, date, source_path, title) VALUES (?, ?, ?, ?)",
+                    (content_text[:10000], date_str, stored_path, title),
+                )
+                diary_id = cursor.lastrowid
+                await db.execute(
+                    """INSERT INTO md_files (diary_id, filename, original_name, stored_path, file_size)
+                       VALUES (?, ?, ?, ?, ?)""",
+                    (diary_id, fname, fname, stored_path, file_size),
+                )
+                imported += 1
+                asyncio.create_task(index_diary(settings.db_path, diary_id, content_text))
+                continue
+
+            # ---- 判断是否需更新：文件比库记录新 且 内容不同 ----
+            try:
+                db_ts = datetime.fromisoformat(rec["updated_at"].replace(" ", "T") + "+00:00")
+            except (ValueError, TypeError):
+                db_ts = None
+            file_ts = datetime.fromtimestamp(file_mtime, tz=timezone.utc)
+            content = content_text[:10000]
+            if (db_ts is None or file_ts > db_ts) and content != rec["content"]:
+                await db.execute(
+                    "UPDATE diaries SET content = ?, updated_at = datetime('now') WHERE id = ?",
+                    (content, rec["id"]),
+                )
+                await db.execute(
+                    "UPDATE md_files SET file_size = ? WHERE diary_id = ?",
+                    (file_size, rec["id"]),
+                )
+                updated += 1
+                asyncio.create_task(index_diary(settings.db_path, rec["id"], content))
+            else:
+                skipped += 1
+
+        # ---- 删除：库记录存在但文件已不在文件夹 ----
+        for norm, rec in by_path.items():
+            if norm not in seen:
+                await db.execute("DELETE FROM diaries WHERE id = ?", (rec["id"],))
+                deleted += 1
+                asyncio.create_task(delete_diary_index(settings.db_path, rec["id"]))
+
+        await db.commit()
+        return {"ok": True, "imported": imported, "updated": updated, "deleted": deleted,
+                "skipped": skipped,
+                "message": f"同步完成：新增 {imported}，更新 {updated}，删除 {deleted}，跳过 {skipped}"}
     finally:
         await db.close()
 

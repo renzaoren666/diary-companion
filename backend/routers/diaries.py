@@ -77,6 +77,16 @@ async def get_diary(diary_id: int):
 async def update_diary(diary_id: int, body: DiaryUpdate):
     db = await get_db()
     try:
+        # 若需更新内容，先取源文件路径（用于写回，保持文件夹与数据库双向一致）
+        source_path = None
+        if body.content is not None:
+            cursor = await db.execute(
+                "SELECT source_path FROM diaries WHERE id = ?", (diary_id,)
+            )
+            row = await cursor.fetchone()
+            if row:
+                source_path = row[0]
+
         sets = []
         params = []
         if body.content is not None:
@@ -96,6 +106,12 @@ async def update_diary(diary_id: int, body: DiaryUpdate):
                 tuple(params),
             )
             await db.commit()
+
+        # 写回源文件，让文件夹中的 .md 与数据库内容保持一致
+        if body.content is not None and source_path and os.path.exists(source_path):
+            with open(source_path, "w", encoding="utf-8") as f:
+                f.write(body.content)
+
         cursor = await db.execute("SELECT * FROM diaries WHERE id = ?", (diary_id,))
         row = await cursor.fetchone()
         if not row:
