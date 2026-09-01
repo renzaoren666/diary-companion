@@ -29,9 +29,23 @@ def parse_analysis_output(text: str) -> AnalysisResult:
 
 
 def _extract_tag(text: str, tag: str) -> str:
+    # 优先匹配完整闭合标签
     pattern = rf"<{tag}>\s*(.*?)\s*</{tag}>"
     match = re.search(pattern, text, re.DOTALL)
-    return match.group(1).strip() if match else ""
+    if match:
+        return match.group(1).strip()
+
+    # 容错：只有开始标签（LLM 输出被 max_tokens 截断）——提取到下一个标签或文本末尾，
+    # 避免因为闭合标签缺失而丢失已生成的内容
+    open_pattern = rf"<{tag}>\s*(.*)"
+    match = re.search(open_pattern, text, re.DOTALL)
+    if not match:
+        return ""
+    rest = match.group(1).strip()
+    next_tag = re.search(r"<[^>]+>", rest)
+    if next_tag:
+        rest = rest[: next_tag.start()]
+    return rest.strip()
 
 
 async def analyze_diary(diary_content: str) -> AnalysisResult:
@@ -40,5 +54,5 @@ async def analyze_diary(diary_content: str) -> AnalysisResult:
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": f"请分析以下日记：\n\n{diary_content}"},
     ]
-    response_text = await chat(messages, temperature=0.7, max_tokens=2048)
+    response_text = await chat(messages, temperature=0.7, max_tokens=8192)
     return parse_analysis_output(response_text)
