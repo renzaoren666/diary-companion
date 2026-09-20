@@ -1,4 +1,5 @@
 import os
+import re
 import asyncio
 from pathlib import Path
 from fastapi import APIRouter, UploadFile, File, HTTPException
@@ -58,12 +59,9 @@ async def upload_md(file: UploadFile = File(...)):
 
     db = await get_db()
     try:
-        # 日期：创建日期（上传当天）
-        from datetime import date as DateType
-        date_str = DateType.today().isoformat()
-
-        # 标题：文件名（去除扩展名）
-        title = os.path.splitext(file.filename)[0] or file.filename
+        # 日期：文件名开头的 YYYY-MM-DD 优先，否则上传当天
+        # 标题：文件名去掉日期前缀后的部分
+        date_str, title = _resolve_date_and_title(file.filename, content=content_text)
 
         # 创建日记记录
         cursor = await db.execute(
@@ -92,24 +90,21 @@ async def upload_md(file: UploadFile = File(...)):
         await db.close()
 
 
-def _extract_date_from_filename(filename: str) -> str:
-    """尝试从文件名提取日期，失败返回今天"""
+def _extract_date_from_filename(filename: str) -> str | None:
+    """尝试从文件名开头的 YYYY-MM-DD 提取日期，无法解析返回 None"""
     from datetime import date as DateType
-    import re
-    # 匹配 YYYY-MM-DD
-    match = re.match(r"(\d{4})-(\d{2})-(\d{2})", filename)
+
+    match = re.match(r"(\d{4})-(\d{2})-(\d{2})", os.path.basename(filename))
     if match:
         try:
-            d = DateType(int(match[1]), int(match[2]), int(match[3]))
-            return d.isoformat()
+            return DateType(int(match[1]), int(match[2]), int(match[3])).isoformat()
         except ValueError:
             pass
-    return DateType.today().isoformat()
+    return None
 
 
 def _title_from_filename(original_name: str) -> str | None:
     """从文件名提取标题：去掉扩展名，去掉开头的 YYYY-MM-DD 和分隔符"""
-    import re
     name = os.path.basename(original_name)
     stem, _ = os.path.splitext(name)
     # 去掉 YYYY-MM-DD 前缀及后面的 -_ 分隔符
@@ -119,15 +114,39 @@ def _title_from_filename(original_name: str) -> str | None:
     return None
 
 
+def _resolve_date_and_title(
+    filename: str, path: str | None = None, content: str | None = None
+) -> tuple[str, str]:
+    """
+    统一的「文件名 → (日期, 标题)」解析规则，上传 / 扫描 / 同步三处共用：
+
+    - 日期：文件名开头的 YYYY-MM-DD 优先；没有则回退文件创建时间（未给 path 时用今天）
+    - 标题：文件名去掉日期前缀后的部分 → 正文里的一级标题 → 文件名本身
+    """
+    from datetime import date as DateType
+    from datetime import datetime
+
+    date_str = _extract_date_from_filename(filename)
+    if date_str is None:
+        if path and os.path.exists(path):
+            date_str = datetime.fromtimestamp(os.path.getctime(path)).strftime("%Y-%m-%d")
+        else:
+            date_str = DateType.today().isoformat()
+
+    title = _title_from_filename(filename)
+    if not title and content:
+        title = extract_title(content)
+    if not title:
+        title = os.path.splitext(os.path.basename(filename))[0]
+    return date_str, title
+
+
 @router.post("/scan-diaries")
 async def scan_diaries_folder():
     """
     扫描 diaries/ 文件夹中尚未导入的 .md 文件，自动创建日记记录。
     已通过 source_path 匹配的文件会被跳过，不会重复导入。
     """
-    import re
-    from datetime import date as DateType
-
     if not os.path.isdir(settings.md_storage_dir):
         return {"ok": True, "imported": 0, "skipped": 0, "message": "diaries 目录不存在"}
 
@@ -169,13 +188,9 @@ async def scan_diaries_folder():
 
             file_size = os.path.getsize(stored_path)
 
-            # 日期：文件创建时间
-            ctime = os.path.getctime(stored_path)
-            from datetime import datetime
-            date_str = datetime.fromtimestamp(ctime).strftime("%Y-%m-%d")
-
-            # 标题：文件名（去除扩展名）
-            title = os.path.splitext(fname)[0]
+            # 日期：文件名前缀 YYYY-MM-DD 优先，否则文件创建时间
+            # 标题：文件名去掉日期前缀后的部分
+            date_str, title = _resolve_date_and_title(fname, stored_path, content_text)
 
             cursor = await db.execute(
                 "INSERT INTO diaries (content, date, source_path, title) VALUES (?, ?, ?, ?)",
@@ -256,10 +271,9 @@ async def sync_diaries_folder():
 
             if rec is None:
                 # ---- 新增导入 ----
-                from datetime import datetime as dt
-                ctime = os.path.getctime(stored_path)
-                date_str = dt.fromtimestamp(ctime).strftime("%Y-%m-%d")
-                title = os.path.splitext(fname)[0]
+                # 日期：文件名前缀 YYYY-MM-DD 优先，否则文件创建时间
+                # 标题：文件名去掉日期前缀后的部分
+                date_str, title = _resolve_date_and_title(fname, stored_path, content_text)
                 cursor = await db.execute(
                     "INSERT INTO diaries (content, date, source_path, title) VALUES (?, ?, ?, ?)",
                     (content_text[:10000], date_str, stored_path, title),

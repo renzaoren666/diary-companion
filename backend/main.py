@@ -107,3 +107,10 @@ async def root():
 @app.get("/api/health")
 async def health():
     return {"status": "ok"}
+
+
+if __name__ == "__main__":
+    # 支持 `python backend/main.py` 直接启动（等价于 uvicorn main:app --host 0.0.0.0 --port 8000）
+    import uvicorn
+
+    uvicorn.run("main:app", host="0.0.0.0", port=8000)
