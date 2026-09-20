@@ -1,4 +1,4 @@
-# Diary Companion — Handoff 文档
+ # Diary Companion — Handoff 文档
 
 > 最后一次全面梳理：2026-07-31。交接给后续开发者 / AI 会话前请通读。
 > 如果你是被交接的 Claude 会话，先读这份文档再动手；动手前请用工具核验文档中提到的文件/接口是否仍存在（代码可能已变动）。
@@ -146,7 +146,7 @@ AI 对话（主力 = Agent 流式）
 | `POST /api/chat` | 旧简单聊天 |
 | `GET/POST/PUT/DELETE /api/conversations[/{id}]` · `GET .../messages` | 对话管理（后端已完整） |
 | `GET/PUT /api/settings` | 读取/写入 API Key |
-| `POST /api/upload-md` · `GET /api/md-files` · `POST /api/scan-diaries` · `POST /api/refresh-diary/{id}` | md 文件导入/扫描/刷新 |
+| `POST /api/upload-md` · `GET /api/md-files` · `POST /api/scan-diaries` · `POST /api/sync-diaries` · `POST /api/refresh-diary/{id}` | md 文件导入/扫描/同步/刷新 |
 | `GET /api/health` · `GET /`（重定向 /docs） | 健康检查 / Swagger |
 
 ## 9. ⚠️ 已知问题与坑
@@ -160,14 +160,16 @@ AI 对话（主力 = Agent 流式）
 - 强制推送清理后的 `master`（旧 `65eb89d` → 新 `ac87253`），历史从 1.22 MiB 瘦到 107 KiB。
 - 本地 `master` / `DSV4flash` 分支已同步到清理后的历史；磁盘上的 `diaries/`、`data/diary.db`、`node_modules/` **未删除**，现为未跟踪状态。
 - 期间发现仓库**当前为 private**（非 README 所述公开），风险已进一步降低。
+- **2026-09-20 复核：仓库现为 public**（`gh repo view renzaoren666/diary-companion`），README 已重写并带 Actions 徽章。因为公网可见，新增的截图 / 演示数据 / 文档写入前都要过一遍脱敏。
 
 **后续注意**：
 - 不要再把 `diaries/`、`data/`、`node_modules/`、`__pycache__` `git add` 进版本控制（`.gitignore` 已覆盖，但要小心 `git add -f` / `git add .` 之外的手动 add）。
-- GitHub 可能缓存旧提交数据（凭 SHA 仍可访问），极端情况下可联系 GitHub 支持清除缓存；仓库保持 private 可作兜底。
+- GitHub 可能缓存旧提交数据（凭 SHA 仍可访问），极端情况下可联系 GitHub 支持清除缓存；仓库已转为 public，脱敏只能靠“写入前检查”而不是靠仓库私有兜底。
 
 ### 9.2 其他
 
 - `start.bat` 和 `.claude/launch.json` 硬编码了本机 Python 3.14 路径与仓库绝对路径，换机器要改。
+- **日期/标题解析规则已统一**（2026-09-20）：`routers/md_files.py::_resolve_date_and_title(filename, path, content)`，上传 / 扫描 / 同步三处共用。日期：文件名开头的 `YYYY-MM-DD` 优先 → 否则文件创建时间（无 path 时今天）；标题：文件名去掉日期前缀后的部分 → 正文 `# 一级标题` → 文件名本身。注意同步路径的“更新”分支不重写 date/title（文件改名不会改已有记录的日期）。
 - embedding 模型只读本地缓存，首次部署需先联网下载模型（或用 hf-mirror）。
 - 日记内容在写入 DB 时被截断到 **10000 字符**（upload/scan 路径；DiaryEditor 新建/编辑不截断）。
 - `chat_messages` 无 `conversation_id` 的旧消息（`/api/chat` 时代遗留）在前端"无对话"时会混在一起展示——前端 `handleSwitchConversation` 只按 `conversation_id` 取消息，需确认旧数据兼容。
