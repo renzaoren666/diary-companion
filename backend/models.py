@@ -87,6 +87,8 @@ class ChatMessageResponse(BaseModel):
 
 class SettingsUpdate(BaseModel):
     deepseek_api_key: Optional[str] = None
+    deepseek_base_url: Optional[str] = None
+    deepseek_model: Optional[str] = None
     md_storage_dir: Optional[str] = None
 
 
@@ -109,3 +111,4 @@ class StreamEvent(BaseModel):
     args: Optional[str] = None          # tool_call 的参数 JSON
     result: Optional[str] = None        # tool_result 的结果 JSON
     message: Optional[str] = None       # error 的详细信息
+    code: Optional[str] = None          # error 的错误码（前端据此给出设置引导）

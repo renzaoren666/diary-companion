@@ -46,7 +46,7 @@ async def run_agent(
                 max_tokens=max_tokens,
             )
         except LLMError as e:
-            yield {"type": "error", "message": str(e)}
+            yield {"type": "error", "message": e.message, "code": e.code}
             return
 
         try:
@@ -74,13 +74,14 @@ async def run_agent(
                     yield {"type": "token", "content": delta.content}
 
         except LLMError as e:
-            yield {"type": "error", "message": str(e)}
+            yield {"type": "error", "message": e.message, "code": e.code}
             return
 
         # 如果没有工具调用，完成
         if not tool_calls_map:
             yield {"type": "done"}
             return
+
 
         # 将 assistant 的消息（含 tool_calls）加入历史
         assistant_tool_calls = []

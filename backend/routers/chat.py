@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException
 from database import get_db
 from models import ChatRequest, ChatResponse
-from services.llm import chat as llm_chat, LLMError
+from services.llm import chat as llm_chat
 
 router = APIRouter(prefix="/api", tags=["chat"])
 
@@ -51,10 +51,8 @@ async def chat(body: ChatRequest):
 
         messages.append({"role": "user", "content": body.message})
 
-        try:
-            reply = await llm_chat(messages, temperature=0.8, max_tokens=512)
-        except LLMError as e:
-            raise HTTPException(status_code=400, detail=str(e))
+        # LLMError 由全局异常处理器返回友好 detail + code，且失败时不写入消息
+        reply = await llm_chat(messages, temperature=0.8, max_tokens=512)
 
         await db.execute(
             "INSERT INTO chat_messages (diary_id, role, content) VALUES (?, ?, ?)",

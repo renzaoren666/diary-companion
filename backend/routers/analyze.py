@@ -2,7 +2,6 @@ from fastapi import APIRouter, HTTPException, Query
 from database import get_db
 from models import AnalysisResponse
 from services.analyzer import analyze_diary
-from services.llm import LLMError
 
 router = APIRouter(prefix="/api/diaries", tags=["analyze"])
 
@@ -27,10 +26,8 @@ async def analyze(diary_id: int, force: bool = Query(False)):
             if existing:
                 return dict(existing)
 
-        try:
-            result = await analyze_diary(diary["content"])
-        except LLMError as e:
-            raise HTTPException(status_code=400, detail=str(e))
+        # LLMError（未配置 Key / Key 无效 / 连接失败等）由全局异常处理器转为 {detail, code}
+        result = await analyze_diary(diary["content"])
 
         await db.execute(
             """INSERT OR REPLACE INTO analyses (diary_id, keywords, clues, advice, quote, quote_author)

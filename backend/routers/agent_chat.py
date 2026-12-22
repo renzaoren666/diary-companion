@@ -11,7 +11,7 @@ from fastapi.responses import StreamingResponse
 from database import get_db
 from models import ChatRequest
 from services.agent import run_agent
-from services.llm import LLMError
+from services.llm import LLMError, ensure_llm_ready
 from services.embeddings import search_similar
 from config import settings
 
@@ -113,6 +113,10 @@ async def chat_stream(body: ChatRequest):
     每行: data: {json}\n\n
     事件类型: thinking, tool_call, tool_result, token, done, error
     """
+    # ---- 前置校验：未配置 AI 服务时直接返回 HTTP 错误 ----
+    # 必须在创建对话 / 进入 SSE 之前完成，避免留下没有内容的空对话和孤立消息。
+    ensure_llm_ready()
+
     # ---- 自动创建对话 ----
     conversation_id = body.conversation_id
 
@@ -304,10 +308,13 @@ async def chat_stream(body: ChatRequest):
 
     async def event_stream():
         assistant_full_content = ""
+        errored = False
         try:
             async for event in run_agent(messages, TOOLS, tool_handlers):
                 if event.get("type") == "token":
                     assistant_full_content += event.get("content", "")
+                elif event.get("type") == "error":
+                    errored = True
                 yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
 
             # ---- 持久化消息 ----
@@ -336,6 +343,10 @@ async def chat_stream(body: ChatRequest):
             except Exception as e:
                 logger.error("持久化消息失败: %s", e)
 
+            # 已经产出 error 事件时不再发送 done，保持单一终止事件
+            if errored:
+                return
+
             # done 事件携带 conversation_id
             yield f"data: {json.dumps({'type': 'done', 'conversation_id': conversation_id}, ensure_ascii=False)}\n\n"
 
@@ -363,7 +374,7 @@ async def chat_stream(body: ChatRequest):
             except Exception as persist_err:
                 logger.error("持久化错误消息失败: %s", persist_err)
 
-            yield f"data: {json.dumps({'type': 'error', 'message': str(e), 'conversation_id': conversation_id}, ensure_ascii=False)}\n\n"
+            yield f"data: {json.dumps({'type': 'error', 'message': e.message, 'code': e.code, 'conversation_id': conversation_id}, ensure_ascii=False)}\n\n"
 
     return StreamingResponse(
         event_stream(),

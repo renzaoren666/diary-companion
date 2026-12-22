@@ -107,7 +107,7 @@
 
 ## 🚀 快速开始
 
-**环境要求**：Python 3.11+（推荐 3.12/3.14）、Node.js 20.19+（Vite 8 要求）、一个 DeepSeek API Key（[申请地址](https://platform.deepseek.com/)）。
+**环境要求**：Python 3.11+（推荐 3.12/3.14）、Node.js 20.19+（Vite 8 要求）、一个 AI 服务的 API Key（默认 DeepSeek，[申请地址](https://platform.deepseek.com/)；也可以接入任意 OpenAI 兼容厂商，本机 Ollama / LM Studio 可免 Key）。
 
 ### Windows（PowerShell）
 
@@ -139,9 +139,9 @@ npm ci
 npm run dev
 ```
 
-打开 <http://localhost:5173> → 右上角「设置」填入 DeepSeek API Key → 开始写。
+打开 <http://localhost:5173> → 右上角「设置 → API 设置」选择厂商预设（或直接填 Base URL / 模型）并填入 API Key → 开始写。
 
-也可以直接双击 `start.bat` 一键启动（⚠️ 里面硬编码了本机 `C:\Python314\python.exe`，换机器要改）。
+也可以直接双击 `start.bat` 一键启动：它会使用项目内的 `.venv\Scripts\python.exe`，并在启动前检查虚拟环境与依赖是否完整（缺失时给出修复命令，不再依赖硬编码的本机 Python 路径）。
 
 ### macOS / Linux
 
@@ -183,10 +183,10 @@ HF_ENDPOINT=https://hf-mirror.com python -c "from sentence_transformers import S
 | 项 | 说明 |
 |---|---|
 | 🎨 文字大小 / 界面缩放 | 13–22px / 80%–130%，存浏览器 localStorage |
-| 🔑 DeepSeek API Key | 存本地 `settings` 表，写入后覆盖环境变量配置 |
+| 🔑 API 设置 | 任意 OpenAI 兼容厂商（Chat Completions）：内置 DeepSeek / OpenAI / OpenRouter / 硅基流动 / Moonshot / 通义千问 / 智谱 / Ollama / LM Studio 预设，也可自定义 Base URL 与模型名。API Key 存本地 `settings` 表，写入后覆盖环境变量配置；带「测试连接」按钮 |
 | 📂 日记文件夹路径 | 绝对路径，保存后 `/diaries` 静态挂载即时切换 |
 
-模型为 `deepseek-v4-pro`（只读展示，由后端配置决定，改模型请改 `.env` 里的 `DIARY_DEEPSEEK_MODEL`）。
+默认模型为 DeepSeek 的 `deepseek-v4-pro`，可在设置里切换为其他厂商或模型，保存后立即生效、无需重启。Base URL 填到 `/v1` 这一层即可（如 OpenAI 的 `https://api.openai.com/v1`）。本机地址（`localhost` / `127.0.0.1`）允许留空 API Key。DeepSeek 专有的 `thinking` 预算参数默认只在「官方端点 + v4 系列模型」时自动发送，避免其他厂商因不认识该字段报 400；可用 `DIARY_THINKING_MODE=on/off` 强制开关。未配置时点击分析或聊天会得到友好提示与「去设置」入口，不会隐藏日记原文或产生空对话。
 
 ### 环境变量（可选）
 
@@ -202,9 +202,10 @@ DIARY_MD_STORAGE_DIR=D:\diary-data\diaries
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `DIARY_DEEPSEEK_API_KEY` | 空 | 留空则必须在前端设置里填 |
-| `DIARY_DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | 可指向任何 OpenAI 兼容端点 |
-| `DIARY_DEEPSEEK_MODEL` | `deepseek-v4-pro` | 推理模型，已为其配置 thinking 预算 |
+| `DIARY_DEEPSEEK_API_KEY` | 空 | 留空时可接入本机免 Key 服务，否则必须在前端设置里填 |
+| `DIARY_DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | 可指向任何 OpenAI 兼容端点（名称保留仅为兼容旧配置） |
+| `DIARY_DEEPSEEK_MODEL` | `deepseek-v4-pro` | 任意厂商的模型名称 |
+| `DIARY_THINKING_MODE` | `auto` | DeepSeek 专有 thinking 参数：`auto` 仅官方端点 v4 系列发送；`on` / `off` 强制开关 |
 | `DIARY_DATA_DIR` | `./data` | SQLite 存放目录 |
 | `DIARY_DB_PATH` | `<data_dir>/diary.db` | 数据库文件 |
 | `DIARY_MD_STORAGE_DIR` | `./diaries` | 日记 Markdown 目录 |
@@ -216,7 +217,7 @@ DIARY_MD_STORAGE_DIR=D:\diary-data\diaries
 | 层 | 选型 |
 |---|---|
 | 后端 | Python 3.11+ · FastAPI · uvicorn · aiosqlite · pydantic-settings |
-| LLM | DeepSeek（OpenAI SDK / Chat Completions，`openai>=1.50`） |
+| LLM | DeepSeek 等任意 OpenAI 兼容厂商（OpenAI SDK / Chat Completions，`openai>=1.50`） |
 | 检索 | `sqlite-vec`（vec0 虚拟表 + 余弦 KNN） · `sentence-transformers` 本地 CPU 推理 · `BAAI/bge-small-zh-v1.5`（512 维） |
 | 前端 | React 19 · TypeScript 6 · Vite 8 · Tailwind CSS 4 · react-markdown |
 | 存储 | SQLite（`data/diary.db`）+ Markdown 文件（`diaries/`） |
@@ -323,6 +324,9 @@ diary-companion/
 ---
 
 ## ❓ 常见问题
+
+**Q：能接 OpenAI / OpenRouter / 硅基流动 / 本地 Ollama 等模型吗？**
+可以。只要是 OpenAI 兼容的 Chat Completions 接口都能用：在「设置 → API 设置」选择厂商预设或自定义，填写 Base URL 与模型名（以及该厂商的 API Key），点「测试连接」验证即可，保存后立即生效。本地 Ollama / LM Studio 地址（`localhost` / `127.0.0.1`）可以留空 Key。
 
 **Q：分析结果只有关键词，洞察/建议是空的？**
 历史上出现过：`deepseek-v4-pro` 是推理模型，`max_tokens` 同时约束思考与正文，思考吃满配额后正文被截断，标签未闭合导致解析为空。现已修复（限制 thinking 预算 1024 + `max_tokens=8192` + 解析容错），见 `services/llm.py`、`services/analyzer.py`。若仍出现，先检查设置里的模型名是否正确。

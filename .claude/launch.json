@@ -3,9 +3,9 @@
   "configurations": [
     {
       "name": "backend",
-      "runtimeExecutable": "C:\\Python314\\python.exe",
+      "runtimeExecutable": "${workspaceFolder}/.venv/Scripts/python.exe",
       "runtimeArgs": ["-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", "8000", "--reload"],
-      "cwd": "D:\\Coding\\Project\\diary-companion\\backend",
+      "cwd": "${workspaceFolder}/backend",
       "port": 8000,
       "autoPort": false
     },

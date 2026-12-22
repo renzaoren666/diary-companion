@@ -1,11 +1,14 @@
 import { useState, useRef, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import type { ChatMessage, Conversation } from '../types';
-import { api } from '../api/client';
+import { api, ApiError } from '../api/client';
+import { needsApiSettings } from '../utils/ai';
 
 interface Props {
   diaryId: number | null;
   floating?: boolean;
+  aiReady: boolean;
+  onOpenSettings: () => void;
 }
 
 /** 工具名称 -> 中文提示 */
@@ -16,11 +19,12 @@ const TOOL_LABELS: Record<string, string> = {
   get_current_diary_context: '正在获取当前日记...',
 };
 
-export default function ChatPanel({ diaryId, floating }: Props) {
+export default function ChatPanel({ diaryId, floating, aiReady, onOpenSettings }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [thinking, setThinking] = useState<string | null>(null);
+  const [apiError, setApiError] = useState<{ message: string; code?: string } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -74,11 +78,12 @@ export default function ChatPanel({ diaryId, floating }: Props) {
   };
 
   const send = async () => {
-    if (!input.trim()) return;
+    if (!input.trim() || !aiReady) return;
     const userMsg: ChatMessage = { role: 'user', content: input };
     const history = [...messages, userMsg];
     setMessages(history);
     setInput('');
+    setApiError(null);
     setLoading(true);
     setThinking(null);
 
@@ -119,7 +124,7 @@ export default function ChatPanel({ diaryId, floating }: Props) {
             }
             break;
           case 'error':
-            throw new Error(event.message || '未知错误');
+            throw new ApiError(event.message || '未知错误', event.code);
         }
       }
 
@@ -132,6 +137,9 @@ export default function ChatPanel({ diaryId, floating }: Props) {
     } catch (e) {
       if ((e as Error).name === 'AbortError' || controller.signal.aborted) {
         // 用户主动停止
+      } else if (e instanceof ApiError && e.code) {
+        // AI 服务配置/调用类错误：用独立提示条展示，附带「去设置」入口
+        setApiError({ message: e.message, code: e.code });
       } else {
         setMessages([
           ...history,
@@ -149,6 +157,7 @@ export default function ChatPanel({ diaryId, floating }: Props) {
   const handleSwitchConversation = async (convId: number) => {
     if (convId === activeConversationId) return;
     stop();
+    setApiError(null);
     setActiveConversationId(convId);
     setMessages([]);
     try {
@@ -162,6 +171,7 @@ export default function ChatPanel({ diaryId, floating }: Props) {
   // ---- 新建对话 ----
   const handleNewConversation = async () => {
     stop();
+    setApiError(null);
     try {
       const conv = await api.createConversation({ diary_id: diaryId });
       setActiveConversationId(conv.id);
@@ -275,7 +285,39 @@ export default function ChatPanel({ diaryId, floating }: Props) {
           </div>
         )}
 
+        {/* ---- 未配置 AI 服务：友好引导 ---- */}
+        {!aiReady && (
+          <div className="px-4 py-4 border-t border-line text-center shrink-0">
+            <p className="text-[12px] text-ink-light font-medium mb-1">还没有配置 AI 服务</p>
+            <p className="text-[11px] text-ink-faint leading-relaxed mb-3">
+              在设置中填写任意 OpenAI 兼容厂商的 Base URL、模型与 API Key 后即可开始聊天
+            </p>
+            <button
+              onClick={onOpenSettings}
+              className="px-4 py-1.5 bg-cinnabar text-[#f7efe2] rounded-lg text-[12px] font-semibold hover:bg-cinnabar-deep transition-colors shadow-sm"
+            >
+              去设置
+            </button>
+          </div>
+        )}
+
+        {/* ---- AI 调用错误提示（可跳转设置修正） ---- */}
+        {aiReady && apiError && (
+          <div className="mx-3 mt-2 px-3 py-2 rounded-xl bg-red-50 border border-red-100 text-[12px] text-red-600 flex items-start gap-2 shrink-0">
+            <span className="flex-1 leading-relaxed break-words">{apiError.message}</span>
+            {needsApiSettings(apiError.code) && (
+              <button
+                onClick={onOpenSettings}
+                className="shrink-0 underline underline-offset-2 hover:text-red-700"
+              >
+                去设置
+              </button>
+            )}
+          </div>
+        )}
+
         {/* ---- 输入区域 ---- */}
+        {aiReady && (
         <div className="flex gap-2 px-3 py-3 border-t border-line shrink-0">
           <input
             value={input}
@@ -301,8 +343,9 @@ export default function ChatPanel({ diaryId, floating }: Props) {
             </button>
           )}
         </div>
+        )}
 
-        {messages.length === 0 && !loading && (
+        {aiReady && messages.length === 0 && !loading && (
           <div className="text-center py-4">
             <p className="text-[11px] text-ink-faint">
               AI 可以搜索你所有日记并引用相关内容

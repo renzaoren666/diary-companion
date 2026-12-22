@@ -6,6 +6,8 @@ class Settings(BaseSettings):
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com"
     deepseek_model: str = "deepseek-v4-pro"
+    # DeepSeek 专有 thinking 参数：auto（仅官方端点 v4 系列）/ on / off
+    thinking_mode: str = "auto"
     data_dir: str = os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
         "data"

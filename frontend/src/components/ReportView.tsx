@@ -1,18 +1,24 @@
 import { useState, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import type { AnalysisResult } from '../types';
-import { api } from '../api/client';
+import { api, ApiError } from '../api/client';
 import { formatDate } from '../utils/date';
+import { needsApiSettings } from '../utils/ai';
 
 interface Props {
   diaryId: number;
+  aiReady: boolean;
+  onOpenSettings: () => void;
 }
 
-export default function ReportView({ diaryId }: Props) {
+export default function ReportView({ diaryId, aiReady, onOpenSettings }: Props) {
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [analyzing, setAnalyzing] = useState(false);
-  const [error, setError] = useState('');
+  // 日记本身加载失败（整页错误）与 AI 分析失败（仅分析区内联提示）分开处理
+  const [loadError, setLoadError] = useState('');
+  const [analysisError, setAnalysisError] = useState<{ message: string; code?: string } | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [notAnalyzed, setNotAnalyzed] = useState(false);
   const [dateInfo, setDateInfo] = useState<ReturnType<typeof formatDate> | null>(null);
   const [diaryContent, setDiaryContent] = useState('');
@@ -24,7 +30,8 @@ export default function ReportView({ diaryId }: Props) {
     let cancelled = false;
     const init = async () => {
       setLoading(true);
-      setError('');
+      setLoadError('');
+      setAnalysisError(null);
       setNotAnalyzed(false);
       try {
         const diary = await api.getDiary(diaryId);
@@ -45,14 +52,14 @@ export default function ReportView({ diaryId }: Props) {
           setNotAnalyzed(true);
         }
       } catch (e) {
-        if (!cancelled) setError((e as Error).message);
+        if (!cancelled) setLoadError((e as Error).message);
       } finally {
         if (!cancelled) setLoading(false);
       }
     };
     init();
     return () => { cancelled = true; };
-  }, [diaryId]);
+  }, [diaryId, reloadKey]);
 
   const handleSaveDate = async () => {
     if (!newDate) return;
@@ -75,17 +82,23 @@ export default function ReportView({ diaryId }: Props) {
   };
 
   const handleStartAnalysis = async () => {
+    if (!aiReady) {
+      setAnalysisError({
+        message: '还没有配置 AI 服务：请在右上角「设置 → API 设置」中填写厂商信息后重试',
+        code: 'api_key_missing',
+      });
+      return;
+    }
     setAnalyzing(true);
-    setError('');
+    setAnalysisError(null);
     try {
       const result = await api.analyzeDiary(diaryId);
       setAnalysis(result);
       setNotAnalyzed(false);
     } catch (e) {
-      setError((e as Error).message);
-      if ((e as Error).message.includes('API')) {
-        setError('请先在设置中配置 DeepSeek API Key');
-      }
+      // 分析失败只影响分析区，不隐藏日记原文
+      const err = e as ApiError;
+      setAnalysisError({ message: err.message || '分析失败，请稍后重试', code: err.code });
     } finally {
       setAnalyzing(false);
     }
@@ -107,27 +120,25 @@ export default function ReportView({ diaryId }: Props) {
           </div>
         )}
 
-        {/* ========== 错误状态 ========== */}
-        {!loading && error && (
+        {/* ========== 日记加载失败（整页错误） ========== */}
+        {!loading && loadError && (
           <div className="flex items-center justify-center py-20">
             <div className="text-center max-w-sm">
               <div className="text-4xl mb-4">😕</div>
-              <p className="text-ink font-medium mb-2">加载失败</p>
-              <p className="text-sm text-ink-faint mb-6">{error}</p>
-              {diaryContent && (
-                <button
-                  onClick={handleStartAnalysis}
-                  className="px-6 py-2.5 bg-cinnabar text-[#f7efe2] rounded-xl text-sm font-semibold hover:bg-cinnabar-deep transition-colors shadow-sm"
-                >
-                  重试
-                </button>
-              )}
+              <p className="text-ink font-medium mb-2">日记加载失败</p>
+              <p className="text-sm text-ink-faint mb-6">{loadError}</p>
+              <button
+                onClick={() => setReloadKey((k) => k + 1)}
+                className="px-6 py-2.5 bg-cinnabar text-[#f7efe2] rounded-xl text-sm font-semibold hover:bg-cinnabar-deep transition-colors shadow-sm"
+              >
+                重试
+              </button>
             </div>
           </div>
         )}
 
         {/* ========== 信笺（日期 + 原文 + 分析）— 始终显示 ========== */}
-        {!loading && !error && dateInfo && (
+        {!loading && !loadError && dateInfo && (
           <article className="relative bg-card rounded-xl sm:rounded-2xl shadow-md border border-line overflow-hidden">
             {/* 顶部朱砂栏 */}
             <div className="h-1 bg-gradient-to-r from-cinnabar to-gold" />
@@ -191,8 +202,48 @@ export default function ReportView({ diaryId }: Props) {
               </div>
             )}
 
+            {/* ---- AI 分析失败：仅分析区内联提示，不遮挡日记原文 ---- */}
+            {analysisError && !analyzing && (
+              <div className="px-5 sm:px-8 pb-5 sm:pb-6">
+                <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2">
+                  <p className="flex-1 text-[12px] sm:text-[13px] text-red-600 leading-relaxed break-words">
+                    {analysisError.message}
+                  </p>
+                  {needsApiSettings(analysisError.code) && (
+                    <button
+                      onClick={onOpenSettings}
+                      className="shrink-0 self-start sm:self-auto px-3 py-1.5 border border-red-200 text-red-600 rounded-lg text-xs font-medium hover:bg-red-100 transition-colors"
+                    >
+                      去设置
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* ---- 尚未配置 AI 服务 ---- */}
+            {notAnalyzed && !analyzing && !aiReady && (
+              <div className="px-5 sm:px-8 pb-8 sm:pb-10">
+                <div className="border-t border-dashed border-line pt-8 sm:pt-10">
+                  <div className="text-center">
+                    <div className="text-4xl sm:text-5xl mb-4">🔑</div>
+                    <p className="text-ink font-medium mb-2">还没有配置 AI 服务</p>
+                    <p className="text-sm text-ink-faint mb-5 leading-relaxed">
+                      在设置中填写任意 OpenAI 兼容厂商的 Base URL、模型与 API Key，<br className="hidden sm:inline" />就可以让 AI 陪伴者阅读这篇日记了
+                    </p>
+                    <button
+                      onClick={onOpenSettings}
+                      className="px-6 sm:px-8 py-2.5 sm:py-3 bg-cinnabar text-[#f7efe2] rounded-xl text-sm font-semibold hover:bg-cinnabar-deep transition-all shadow-md hover:shadow-lg active:scale-95"
+                    >
+                      去设置
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* ---- 未分析 ---- */}
-            {notAnalyzed && !analyzing && (
+            {notAnalyzed && !analyzing && aiReady && (
               <div className="px-5 sm:px-8 pb-8 sm:pb-10">
                 <div className="border-t border-dashed border-line pt-8 sm:pt-10">
                   <div className="text-center">

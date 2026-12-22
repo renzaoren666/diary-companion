@@ -6,6 +6,7 @@ import ChatPanel from './components/ChatPanel';
 import SettingsModal from './components/SettingsModal';
 import UploadModal from './components/UploadModal';
 import EnvelopeOverlay from './components/EnvelopeOverlay';
+import { api } from './api/client';
 
 type View = 'empty' | 'editor' | 'report';
 
@@ -36,6 +37,21 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
+
+  // ---- AI 服务状态（是否已配置 Key / 本地免 Key），保存设置后立即刷新 ----
+  const [aiReady, setAiReady] = useState(false);
+  const refreshAiStatus = useCallback(async () => {
+    try {
+      const s = await api.getSettings();
+      setAiReady(Boolean(s.ai_ready));
+    } catch {
+      /* 后端未启动时保持现状，具体错误由分析/聊天操作提示 */
+    }
+  }, []);
+  useEffect(() => {
+    refreshAiStatus();
+  }, [refreshAiStatus]);
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
 
   // ---- 书信展开动画状态（可打断：切换日记时定时器重置 + keyed 重挂载） ----
   const [revealing, setRevealing] = useState(false);
@@ -236,11 +252,11 @@ export default function App() {
             key={selectedId}
             className={`flex-1 min-h-0 flex flex-col ${revealing ? 'letter-rise' : ''}`}
           >
-            <ReportView diaryId={selectedId} />
+            <ReportView diaryId={selectedId} aiReady={aiReady} onOpenSettings={openSettings} />
           </div>
         )}
 
-        <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+        <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} onSaved={refreshAiStatus} />
         <UploadModal open={uploadOpen} onClose={() => setUploadOpen(false)} onUploaded={handleUploaded} />
       </div>
 
@@ -251,6 +267,8 @@ export default function App() {
       {view === 'report' && selectedId && (
         <FloatingChatWindow
           diaryId={selectedId}
+          aiReady={aiReady}
+          onOpenSettings={openSettings}
           position={chatPos}
           size={chatSize}
           minimized={chatMinimized}
@@ -269,6 +287,8 @@ export default function App() {
 
 interface FloatingChatProps {
   diaryId: number;
+  aiReady: boolean;
+  onOpenSettings: () => void;
   position: { x: number; y: number };
   size: { width: number; height: number };
   minimized: boolean;
@@ -280,7 +300,7 @@ interface FloatingChatProps {
 }
 
 function FloatingChatWindow({
-  diaryId, position, size, minimized, ballPos, onBallPosChange, onPositionChange, onSizeChange, onMinimizeToggle,
+  diaryId, aiReady, onOpenSettings, position, size, minimized, ballPos, onBallPosChange, onPositionChange, onSizeChange, onMinimizeToggle,
 }: FloatingChatProps) {
   const dragRef = useRef<{ startX: number; startY: number; posX: number; posY: number } | null>(null);
   const resizeRef = useRef<{ startX: number; startY: number; startW: number; startH: number } | null>(null);
@@ -474,7 +494,7 @@ function FloatingChatWindow({
 
           {/* 聊天内容 */}
           <div className="flex-1 min-h-0">
-            <ChatPanel diaryId={diaryId} floating />
+            <ChatPanel diaryId={diaryId} floating aiReady={aiReady} onOpenSettings={onOpenSettings} />
           </div>
 
           {/* 右下角拖拽调整大小手柄 */}

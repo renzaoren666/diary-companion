@@ -69,13 +69,18 @@ export interface StreamEvent {
   args?: string;
   result?: string;
   message?: string;
+  code?: string;
   conversation_id?: number;
 }
 
 export interface AppSettings {
-  deepseek_api_key?: string;
   deepseek_model?: string;
+  model?: string;
+  base_url?: string;
+  deepseek_base_url?: string;
   has_api_key?: boolean;
+  key_required?: boolean;
+  ai_ready?: boolean;
   md_storage_dir?: string;
 }
 

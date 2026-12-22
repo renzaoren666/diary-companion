@@ -1,12 +1,13 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from database import init_db, get_db
 from config import settings
 from static_mount import set_app, remount_diaries
 from routers import diaries, analyze, chat, settings as settings_router, md_files, agent_chat, conversations
 from services.embeddings import index_diary, count_indexed, get_indexed_diary_ids
+from services.llm import LLMError
 import asyncio
 import os
 import logging
@@ -25,6 +26,10 @@ async def lifespan(app: FastAPI):
         for key, value in rows:
             if key == "deepseek_api_key":
                 settings.deepseek_api_key = value
+            elif key == "deepseek_base_url" and value:
+                settings.deepseek_base_url = value
+            elif key == "deepseek_model" and value:
+                settings.deepseek_model = value
             elif key == "md_storage_dir":
                 settings.md_storage_dir = value
     finally:
@@ -84,6 +89,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.exception_handler(LLMError)
+async def llm_error_handler(request, exc: LLMError):
+    """AI 调用失败统一返回 {detail, code}，前端据此展示友好提示与设置入口。"""
+    return JSONResponse(status_code=400, content={"detail": exc.message, "code": exc.code})
+
 
 app.include_router(diaries.router)
 app.include_router(analyze.router)

@@ -2,15 +2,37 @@ import type { Diary, DiaryCreate, AnalysisResult, ChatRequest, ChatResponse, App
 
 const BASE = '/api';
 
+/** 带错误码的 API 错误（如 api_key_missing / invalid_api_key），供界面做针对性引导 */
+export class ApiError extends Error {
+  code?: string;
+  status?: number;
+  constructor(message: string, code?: string, status?: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = code;
+    this.status = status;
+  }
+}
+
+async function toApiError(res: Response): Promise<ApiError> {
+  const err = await res.json().catch(() => ({ detail: res.statusText }));
+  const detail = err?.detail;
+  const message =
+    typeof detail === 'string'
+      ? detail
+      : detail && typeof detail === 'object'
+        ? detail.message || detail.msg || '请求失败'
+        : '请求失败';
+  const code = err?.code || (detail && typeof detail === 'object' ? detail.code : undefined);
+  return new ApiError(message, code, res.status);
+}
+
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${url}`, {
     headers: { 'Content-Type': 'application/json' },
     ...options,
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(err.detail || '请求失败');
-  }
+  if (!res.ok) throw await toApiError(res);
   return res.json();
 }
 
@@ -58,10 +80,7 @@ export const api = {
       signal,
     });
 
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({ detail: response.statusText }));
-      throw new Error(err.detail || '请求失败');
-    }
+    if (!response.ok) throw await toApiError(response);
 
     const reader = response.body!.getReader();
     const decoder = new TextDecoder();
@@ -122,10 +141,21 @@ export const api = {
 
   getSettings: () => request<AppSettings>('/settings'),
 
-  updateSettings: (data: { deepseek_api_key?: string; md_storage_dir?: string }) =>
+  updateSettings: (data: {
+    deepseek_api_key?: string;
+    deepseek_base_url?: string;
+    deepseek_model?: string;
+    md_storage_dir?: string;
+  }) =>
     request<{ ok: boolean }>('/settings', {
       method: 'PUT',
       body: JSON.stringify(data),
+    }),
+
+  /** 用当前已保存的 API 配置发一次最小请求，测试连通性 */
+  testConnection: () =>
+    request<{ ok: boolean; message: string; model?: string; reply?: string }>('/settings/test', {
+      method: 'POST',
     }),
 
   uploadMd: (file: File) => {
@@ -135,10 +165,7 @@ export const api = {
       method: 'POST',
       body: formData,
     }).then(async (res) => {
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: res.statusText }));
-        throw new Error(err.detail || '上传失败');
-      }
+      if (!res.ok) throw await toApiError(res);
       return res.json() as Promise<MdUploadResult>;
     });
   },
