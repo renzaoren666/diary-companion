@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional, Literal
 from datetime import date as DateType
 
@@ -67,6 +67,16 @@ class ConversationCreate(BaseModel):
 
 class ConversationUpdate(BaseModel):
     title: str
+
+    @field_validator("title")
+    @classmethod
+    def normalize_title(cls, value: str) -> str:
+        title = value.strip()
+        if not title:
+            raise ValueError("对话标题不能为空")
+        if len(title) > 50:
+            raise ValueError("对话标题不能超过 50 个字符")
+        return title
 
 
 class ConversationResponse(BaseModel):
