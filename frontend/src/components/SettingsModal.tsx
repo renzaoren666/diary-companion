@@ -222,7 +222,6 @@ export default function SettingsModal({ open, onClose, onSaved }: Props) {
   return (
     <div
       className="fixed inset-0 bg-black/20 backdrop-blur-sm flex items-center justify-center z-50 p-3"
-      onClick={onClose}
     >
       <div
         className="bg-card rounded-2xl shadow-xl border border-line w-full max-w-md max-h-[calc(100vh-2rem)] overflow-y-auto p-5 sm:p-8 animate-fade-up"
