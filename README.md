@@ -75,7 +75,7 @@ python -c "from sentence_transformers import SentenceTransformer; SentenceTransf
 
 ### 桌面版
 
-Electron 目前为验证版，运行与打包步骤见 [electron/README.md](electron/README.md)。桌面版使用独立的用户数据目录。
+Electron 目前为验证版，支持 Windows 打包，已添加 macOS Apple Silicon 的 Actions 构建配置。运行与打包步骤见 [electron/README.md](electron/README.md)。桌面版使用独立的用户数据目录。
 
 ## 配置与数据
 

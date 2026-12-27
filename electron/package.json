@@ -13,6 +13,8 @@
     "models:prepare": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prepare-model.ps1",
     "models:export": "..\\.venv\\Scripts\\python.exe scripts/export-embedding.py",
     "backend:freeze": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-backend.ps1",
+    "backend:freeze:mac": "bash scripts/build-backend-mac.sh",
+    "dist:mac": "electron-builder --mac dmg --arm64 --publish never",
     "dist:dir": "electron-builder --dir --win --x64"
   },
   "devDependencies": {
@@ -50,6 +52,12 @@
       "target": [
         "dir"
       ]
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "artifactName": "Diary-Companion-${version}-mac-${arch}.${ext}"
     }
   }
 }

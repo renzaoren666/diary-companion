@@ -1,5 +1,33 @@
 # 日记陪伴 · Electron 桌面壳（最小验证版）
 
+## macOS Apple Silicon
+
+GitHub Actions 的 **macOS desktop** 工作流在相关文件推送到 `main` / `master` 时构建，也可在 Actions 页面手动运行。构建通过后，从运行记录的 Artifacts 下载 `diary-companion-macos-arm64`，其中包含 DMG。工作流会验证打包后的后端索引和桌面启动。
+
+在 Apple Silicon Mac 上本地构建需要 Python 3.11 和 Node.js 22。以下命令从仓库根目录运行。
+
+```bash
+python3.11 -m venv .venv
+.venv/bin/python -m pip install -r electron/requirements-desktop.txt
+
+# 模型导出环境与桌面运行环境分开
+model_env="$(mktemp -d)"
+python3.11 -m venv "$model_env"
+"$model_env/bin/python" -m pip install 'torch>=2.2,<3' 'transformers>=4.44,<5' 'onnx>=1.17,<2' huggingface-hub
+"$model_env/bin/python" electron/scripts/prepare-model.py
+"$model_env/bin/python" electron/scripts/export-embedding.py
+
+npm --prefix frontend ci
+npm --prefix frontend run build
+bash electron/scripts/build-backend-mac.sh
+npm --prefix electron ci
+npm --prefix electron run dist:mac
+```
+
+产物位于 `dist/electron/`。当前只构建 arm64，尚未提供签名、公证或 Intel 版本。桌面版使用独立用户数据目录。实际使用仍需在 Mac 上验证。
+
+---
+
 > 这是打包可行性验证壳，不是正式发行版。2026-12-22 已在 Windows 11 x64 实机验证：
 > 开发模式（`.venv` 后端）、PyInstaller 冻结后端、`electron-builder --dir` 解包版均可启动并正常渲染。
 

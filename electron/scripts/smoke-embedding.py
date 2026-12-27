@@ -1,5 +1,6 @@
 """Exercise the bundled backend and ONNX index using an isolated temporary database."""
 import json
+import argparse
 import os
 from pathlib import Path
 import socket
@@ -9,7 +10,11 @@ import time
 import urllib.request
 
 root = Path(__file__).resolve().parents[2]
-resources = root / "dist/electron/win-unpacked/resources"
+parser = argparse.ArgumentParser()
+parser.add_argument("--resources", type=Path, default=root / "dist/electron/win-unpacked/resources")
+args = parser.parse_args()
+resources = args.resources.resolve()
+executable = resources / "backend" / ("diary-backend.exe" if os.name == "nt" else "diary-backend")
 with tempfile.TemporaryDirectory(dir=root / "build") as tmp:
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
@@ -24,7 +29,7 @@ with tempfile.TemporaryDirectory(dir=root / "build") as tmp:
     }
     with open(Path(tmp) / "backend.log", "w", encoding="utf-8") as log:
         process = subprocess.Popen(
-            [str(resources / "backend/diary-backend.exe")], env=env,
+            [str(executable)], env=env,
             stdout=log, stderr=subprocess.STDOUT,
             creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
         )

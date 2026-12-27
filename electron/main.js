@@ -77,7 +77,9 @@ function resolveLaunchPlan() {
     }
   } else {
     backendDir = path.join(repoRoot, 'backend');
-    command = process.env.DIARY_PYTHON || path.join(repoRoot, '.venv', 'Scripts', 'python.exe');
+    command = process.env.DIARY_PYTHON || (process.platform === 'win32'
+      ? path.join(repoRoot, '.venv', 'Scripts', 'python.exe')
+      : path.join(repoRoot, '.venv', 'bin', 'python'));
     args = ['-m', 'uvicorn', 'main:app', '--host', '127.0.0.1'];
     cwd = backendDir;
     frontendDist = path.join(repoRoot, 'frontend', 'dist');

@@ -1,0 +1,62 @@
+name: macOS desktop
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'electron/**'
+      - '.github/workflows/macos-desktop.yml'
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+          architecture: arm64
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Check architecture
+        run: test "$(uname -m)" = arm64
+      - name: Prepare desktop Python environment
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install -r electron/requirements-desktop.txt
+      - name: Download and export embedding model
+        run: |
+          python -m venv "$RUNNER_TEMP/model-venv"
+          "$RUNNER_TEMP/model-venv/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/model-venv/bin/python" -m pip install 'torch>=2.2,<3' 'transformers>=4.44,<5' 'onnx>=1.17,<2' huggingface-hub
+          "$RUNNER_TEMP/model-venv/bin/python" electron/scripts/prepare-model.py
+          "$RUNNER_TEMP/model-venv/bin/python" electron/scripts/export-embedding.py
+      - name: Build frontend and backend
+        run: |
+          npm --prefix frontend ci
+          npm --prefix frontend run build
+          bash electron/scripts/build-backend-mac.sh
+      - name: Build macOS app and DMG
+        run: |
+          npm --prefix electron ci
+          npm --prefix electron run dist:mac
+      - name: Verify bundled embedding and app startup
+        run: |
+          app="dist/electron/mac-arm64/日记陪伴.app"
+          test -d "$app"
+          .venv/bin/python electron/scripts/smoke-embedding.py --resources "$app/Contents/Resources"
+          export DIARY_USER_DATA_DIR="$RUNNER_TEMP/diary-smoke"
+          export DIARY_SMOKE_OUT="$RUNNER_TEMP/diary-smoke.json"
+          .venv/bin/python -c 'import subprocess; subprocess.run(["dist/electron/mac-arm64/日记陪伴.app/Contents/MacOS/日记陪伴", "--smoke"], check=True, timeout=240)'
+          .venv/bin/python -c 'import json, os; assert json.load(open(os.environ["DIARY_SMOKE_OUT"]))["ok"]'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: diary-companion-macos-arm64
+          path: dist/electron/*.dmg
+          if-no-files-found: error
