@@ -1,7 +1,7 @@
 {
   "name": "diary-companion-desktop",
   "productName": "日记陪伴",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "日记陪伴桌面壳（最小验证版）",
   "author": "diary-companion",
