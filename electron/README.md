@@ -4,6 +4,8 @@
 
 GitHub Actions 的 **macOS desktop** 工作流在相关文件推送到 `main` / `master` 时构建，也可在 Actions 页面手动运行。构建通过后，从运行记录的 Artifacts 下载 `diary-companion-macos-arm64`，其中包含 DMG。工作流会验证打包后的后端索引和桌面启动。
 
+推送 `v*` 标签（如 `v0.1.0`）会在构建和测试通过后创建对应的 GitHub Release，自动生成发布说明并附上 DMG。若 Release 已存在，则更新同名 DMG。普通分支构建和手动运行不会创建 Release。
+
 在 Apple Silicon Mac 上本地构建需要 Python 3.11 和 Node.js 22。以下命令从仓库根目录运行。
 
 ```bash
