@@ -21,6 +21,8 @@ $entry = Join-Path $backend 'launcher.py'
 
 Push-Location $root
 try {
+    & $python -c "import onnxruntime, tokenizers, numpy"
+    if ($LASTEXITCODE -ne 0) { throw 'Install electron/requirements-build.txt first.' }
     & $python -m PyInstaller --noconfirm --clean --onedir --console `
         --name diary-backend `
         --distpath (Join-Path $root 'dist\backend') `
@@ -29,9 +31,15 @@ try {
         --paths $backend `
         --add-data "$prompts;prompts" `
         --collect-all sqlite_vec `
-        --collect-all sentence_transformers `
         --collect-all uvicorn `
-        --collect-all kernels `
+        --collect-all onnxruntime `
+        --collect-all tokenizers `
+        --exclude-module sentence_transformers `
+        --exclude-module torch `
+        --exclude-module transformers `
+        --exclude-module scipy `
+        --exclude-module sklearn `
+        --exclude-module kernels `
         $entry
     if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed with exit code $LASTEXITCODE." }
 } finally {

@@ -104,8 +104,8 @@ export const api = {
   deleteDiary: (id: number) =>
     request<{ ok: boolean }>(`/diaries/${id}`, { method: 'DELETE' }),
 
-  analyzeDiary: (id: number) =>
-    request<AnalysisResult>(`/diaries/${id}/analyze`, { method: 'POST' }),
+  analyzeDiary: (id: number, force = false) =>
+    request<AnalysisResult>(`/diaries/${id}/analyze${force ? '?force=true' : ''}`, { method: 'POST' }),
 
   getAnalysis: (id: number) =>
     request<AnalysisResult>(`/diaries/${id}/analyze`),

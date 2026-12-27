@@ -56,7 +56,31 @@ $env:DIARY_SMOKE_OUT = Join-Path $env:TEMP "diary-smoke.json"
 npm run smoke
 ```
 
-## 冻结后端与打包（免安装解包版）
+## 轻量桌面打包（Windows x64）
+
+桌面版使用 ONNX Runtime 在本机计算 BGE 向量，保留日记索引和语义检索。
+源码开发模式仍可使用 Sentence Transformers。导出模型仅在构建时需要 PyTorch。
+
+在项目根目录执行
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r electron/requirements-build.txt
+Set-Location electron
+npm install
+npm run models:prepare
+npm run models:export
+npm run build:frontend
+npm run backend:freeze
+npm run dist:dir
+Set-Location ..
+.\.venv\Scripts\python.exe electron/scripts/smoke-embedding.py
+```
+
+产物位于 `dist/electron/win-unpacked/日记陪伴.exe`，分发时需保留整个目录。
+本次轻量构建解包约 593 MB，之前约 1108 MB。ONNX 模型约 91 MB。
+桌面启动冒烟可设置 `DIARY_USER_DATA_DIR` 和 `DIARY_SMOKE_OUT` 后运行 exe 的 `--smoke` 参数。
+
+## 旧版打包记录
 
 ```powershell
 cd electron

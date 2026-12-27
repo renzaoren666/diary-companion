@@ -11,6 +11,7 @@
     "smoke": "electron . --smoke",
     "build:frontend": "npm --prefix ../frontend run build",
     "models:prepare": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prepare-model.ps1",
+    "models:export": "..\\.venv\\Scripts\\python.exe scripts/export-embedding.py",
     "backend:freeze": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-backend.ps1",
     "dist:dir": "electron-builder --dir --win --x64"
   },
@@ -25,6 +26,7 @@
       "output": "../dist/electron"
     },
     "asar": true,
+    "electronDist": "node_modules/electron/dist",
     "npmRebuild": false,
     "files": [
       "main.js",
@@ -40,8 +42,8 @@
         "to": "backend"
       },
       {
-        "from": "resources/models/huggingface",
-        "to": "models/huggingface"
+        "from": "resources/models/embedding-onnx",
+        "to": "models/embedding-onnx"
       }
     ],
     "win": {

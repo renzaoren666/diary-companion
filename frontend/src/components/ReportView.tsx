@@ -107,7 +107,7 @@ export default function ReportView({ diaryId, aiReady, onOpenSettings }: Props) 
     setAnalyzing(true);
     setAnalysisError(null);
     try {
-      const result = await api.analyzeDiary(diaryId);
+      const result = await api.analyzeDiary(diaryId, Boolean(analysis));
       setAnalysis(result);
       setNotAnalyzed(false);
     } catch (e) {
@@ -175,9 +175,14 @@ export default function ReportView({ diaryId, aiReady, onOpenSettings }: Props) 
 
               <div className="flex flex-col items-end gap-1.5 shrink-0">
                 {analysis && (
-                  <span className="px-2.5 py-1 sm:px-3 sm:py-1.5 bg-cinnabar-soft text-cinnabar-deep text-[11px] sm:text-xs font-medium rounded-full">
-                    AI 分析
-                  </span>
+                  <button
+                    onClick={() => void handleStartAnalysis()}
+                    disabled={analyzing}
+                    title="重新调用 AI 分析这篇日记"
+                    className="px-2.5 py-1 sm:px-3 sm:py-1.5 bg-cinnabar-soft text-cinnabar-deep text-[11px] sm:text-xs font-medium rounded-full hover:bg-paper-warm disabled:opacity-50"
+                  >
+                    {analyzing ? '分析中…' : 'AI 分析'}
+                  </button>
                 )}
                 {notAnalyzed && !analyzing && (
                   <span className="px-2.5 py-1 sm:px-3 sm:py-1.5 bg-paper-warm text-ink-faint text-[11px] sm:text-xs font-medium rounded-full">
@@ -354,6 +359,7 @@ export default function ReportView({ diaryId, aiReady, onOpenSettings }: Props) 
           <div className="text-center pb-2 sm:pb-4">
             <button
               onClick={handleStartAnalysis}
+              disabled={analyzing}
               className="text-xs text-ink-faint hover:text-cinnabar transition-colors underline underline-offset-4"
             >
               重新分析

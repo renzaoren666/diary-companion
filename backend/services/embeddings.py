@@ -9,7 +9,6 @@ import struct
 import sqlite3
 import asyncio
 from functools import lru_cache
-from sentence_transformers import SentenceTransformer
 
 MODEL_NAME = "BAAI/bge-small-zh-v1.5"
 VECTOR_DIM = 512  # bge-small-zh 输出 512 维（非 384）
@@ -19,8 +18,9 @@ os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
 
 
 @lru_cache(maxsize=1)
-def _get_model() -> SentenceTransformer:
+def _get_model():
     """懒加载模型，全局只加载一次。离线模式优先使用本地缓存。"""
+    from sentence_transformers import SentenceTransformer
     return SentenceTransformer(
         MODEL_NAME,
         local_files_only=True,
@@ -29,6 +29,9 @@ def _get_model() -> SentenceTransformer:
 
 def embed_text(text: str) -> list[float]:
     """单条文本编码"""
+    if os.environ.get("DIARY_EMBEDDING_DIR"):
+        from services.onnx_embeddings import encode
+        return encode([text])[0]
     model = _get_model()
     embedding = model.encode(text, normalize_embeddings=True)
     return embedding.tolist()
@@ -36,6 +39,9 @@ def embed_text(text: str) -> list[float]:
 
 def embed_texts(texts: list[str]) -> list[list[float]]:
     """批量编码"""
+    if os.environ.get("DIARY_EMBEDDING_DIR"):
+        from services.onnx_embeddings import encode
+        return encode(texts)
     model = _get_model()
     embeddings = model.encode(texts, normalize_embeddings=True)
     return embeddings.tolist()

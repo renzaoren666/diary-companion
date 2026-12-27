@@ -185,6 +185,12 @@ function startBackend(plan, port) {
     TRANSFORMERS_OFFLINE: '1',
   };
   if (plan.hfHome) env.HF_HOME = plan.hfHome;
+  if (plan.useFrozen) {
+    const embeddingDir = isPackaged
+      ? path.join(process.resourcesPath, 'models', 'embedding-onnx')
+      : path.join(repoRoot, 'electron', 'resources', 'models', 'embedding-onnx');
+    if (fs.existsSync(path.join(embeddingDir, 'model.onnx'))) env.DIARY_EMBEDDING_DIR = embeddingDir;
+  }
 
   const child = spawn(plan.command, [...plan.args, '--port', String(port)], {
     cwd: plan.cwd,
