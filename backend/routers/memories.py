@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
 from database import get_db
+from services.memory_extraction import extract_memories
 
 router = APIRouter(prefix="/api/memories", tags=["memories"])
 Category = Literal["目标", "人物", "偏好", "主题", "其他"]
@@ -40,6 +41,33 @@ class MemoryResponse(MemoryInput):
     source_diary_id: int | None
     created_at: str
     updated_at: str
+
+
+@router.post("/extract/{diary_id}")
+async def extract_for_diary(diary_id: int):
+    return await extract_memories(diary_id)
+
+
+@router.get("/{memory_id}/history")
+async def memory_history(memory_id: int):
+    db = await get_db()
+    try:
+        cursor = await db.execute("SELECT id FROM memories WHERE id = ?", (memory_id,))
+        if not await cursor.fetchone():
+            raise HTTPException(404, "记忆不存在")
+        cursor = await db.execute(
+            "SELECT d.id, d.date, d.title FROM memory_sources s "
+            "JOIN diaries d ON d.id = s.diary_id WHERE s.memory_id = ? ORDER BY d.date DESC",
+            (memory_id,),
+        )
+        sources = [dict(row) for row in await cursor.fetchall()]
+        cursor = await db.execute(
+            "SELECT content, category, enabled, pinned, recorded_at FROM memory_versions "
+            "WHERE memory_id = ? ORDER BY id DESC", (memory_id,),
+        )
+        return {"sources": sources, "versions": [dict(row) for row in await cursor.fetchall()]}
+    finally:
+        await db.close()
 
 
 async def check_capacity(db):

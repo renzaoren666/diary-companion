@@ -3,6 +3,7 @@ from database import get_db
 from models import ChatRequest, ChatResponse
 from services.llm import chat as llm_chat
 from services.memory import memory_context
+from services.knowledge import knowledge_context
 from paths import prompt_path
 
 router = APIRouter(prefix="/api", tags=["chat"])
@@ -40,9 +41,12 @@ async def chat(body: ChatRequest):
                 )
 
         messages = [{"role": "system", "content": SIMPLE_CHAT_SYSTEM_PROMPT}]
-        memory = await memory_context(db)
+        memory = await memory_context(db, body.message + "\n" + diary_context[:1000])
         if memory:
             messages.append({"role": "system", "content": memory})
+        knowledge = await knowledge_context(body.message, db)
+        if knowledge:
+            messages.append({"role": "system", "content": knowledge})
 
         if diary_context:
             messages.append(

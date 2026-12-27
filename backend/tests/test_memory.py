@@ -30,10 +30,10 @@ class MemoryTests(unittest.IsolatedAsyncioTestCase):
         item = await create_memory(MemoryInput(content="  Reading  ", category="偏好", pinned=True))
         self.assertEqual(item["content"], "Reading")
         with patch("services.analyzer.chat", new_callable=AsyncMock, return_value="") as chat:
-            await analyze_diary("Today")
+            await analyze_diary("Reading today")
             self.assertIn("Reading", chat.await_args.args[0][0]["content"])
             await update_memory(item["id"], MemoryUpdate(enabled=False))
-            await analyze_diary("Today")
+            await analyze_diary("Reading today")
             self.assertNotIn("Reading", chat.await_args.args[0][0]["content"])
         await update_memory(item["id"], MemoryUpdate(enabled=True, content="History"))
         self.assertIn("History", await memory_context())

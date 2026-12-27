@@ -8,6 +8,7 @@ from paths import frontend_dist_default
 from static_mount import set_app, remount_diaries
 from routers import diaries, analyze, chat, settings as settings_router, md_files, agent_chat, conversations
 from routers import memories
+from routers import knowledge
 from services.embeddings import index_diary, count_indexed, get_indexed_diary_ids
 from services.llm import LLMError
 import asyncio
@@ -106,6 +107,7 @@ app.include_router(md_files.router)
 app.include_router(agent_chat.router)
 app.include_router(conversations.router)
 app.include_router(memories.router)
+app.include_router(knowledge.router)
 
 # 绑定 app，/diaries 静态目录在 lifespan 中挂载（支持用户自定义目录）
 set_app(app)

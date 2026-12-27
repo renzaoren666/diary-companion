@@ -80,7 +80,7 @@ export default function BatchAnalysisModal({ aiReady, onClose, onChanged, onSett
           <button disabled={running} onClick={onClose} className="text-sm text-ink-faint hover:text-ink disabled:opacity-40">关闭</button>
         </div>
         <p className="text-sm text-ink-light leading-relaxed mb-4">
-          逐篇分析尚无结果的日记，已有分析会保留。每篇会调用一次 AI 服务，可能产生费用。
+          逐篇分析尚无结果的日记，已有分析会保留。分析后会调用 AI 提取记忆并更新周月摘要和画像，可能产生额外费用。
         </p>
         <p className="text-sm text-ink mb-3" aria-live="polite">
           {loading ? '正在统计待分析日记…' : `本轮待处理 ${pending.length} 篇`}

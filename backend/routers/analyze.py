@@ -1,7 +1,9 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
 from database import get_db
 from models import AnalysisResponse
 from services.analyzer import analyze_diary
+from services.memory_extraction import extract_memories_background
+from services.knowledge import refresh_for_diary
 
 router = APIRouter(prefix="/api/diaries", tags=["analyze"])
 
@@ -21,7 +23,7 @@ async def pending_analysis():
 
 
 @router.post("/{diary_id}/analyze", response_model=AnalysisResponse)
-async def analyze(diary_id: int, force: bool = Query(False)):
+async def analyze(diary_id: int, background_tasks: BackgroundTasks, force: bool = Query(False)):
     db = await get_db()
     try:
         cursor = await db.execute("SELECT id, content FROM diaries WHERE id = ?", (diary_id,))
@@ -54,6 +56,8 @@ async def analyze(diary_id: int, force: bool = Query(False)):
             "SELECT * FROM analyses WHERE diary_id = ?", (diary_id,)
         )
         analysis_row = await cursor.fetchone()
+        background_tasks.add_task(extract_memories_background, diary_id)
+        background_tasks.add_task(refresh_for_diary, diary_id)
         return dict(analysis_row)
     finally:
         await db.close()

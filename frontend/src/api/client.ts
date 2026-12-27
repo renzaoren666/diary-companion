@@ -16,6 +16,16 @@ export interface Memory extends MemoryInput {
   created_at: string;
   updated_at: string;
 }
+export type DiarySource = { id: number; date: string; title: string | null };
+export type KnowledgeKind = 'weekly' | 'monthly' | 'profile';
+export type KnowledgeSummary = {
+  id: number; kind: KnowledgeKind; period: string; content: string;
+  source_ids: number[]; updated_at: string; stale: number;
+};
+export type MemoryHistory = {
+  sources: DiarySource[];
+  versions: (MemoryInput & { recorded_at: string })[];
+};
 
 /** 带错误码的 API 错误（如 api_key_missing / invalid_api_key），供界面做针对性引导 */
 export class ApiError extends Error {
@@ -52,6 +62,20 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  memoryHistory: (id: number) => request<MemoryHistory>(`/memories/${id}/history`),
+  listKnowledge: () => request<{
+    periods: { weekly: string[]; monthly: string[] };
+    summaries: KnowledgeSummary[];
+  }>('/knowledge'),
+  refreshKnowledge: (kind: KnowledgeKind, period: string) =>
+    request<{ summary: KnowledgeSummary; changed: boolean }>(`/knowledge/${kind}/${period}/refresh`, { method: 'POST' }),
+  knowledgeHistory: (id: number) => request<{
+    sources: DiarySource[];
+    versions: { content: string; source_ids: number[]; recorded_at: string }[];
+  }>(`/knowledge/${id}/history`),
+  extractMemories: (diaryId: number) => request<{ added: number; already_processed: boolean }>(
+    `/memories/extract/${diaryId}`, { method: 'POST' },
+  ),
   listPendingAnalysis: () => request<{ id: number; date: string; title: string | null }[]>('/diaries/analysis/pending'),
   listMemories: () => request<Memory[]>('/memories'),
   createMemory: (data: MemoryInput) => request<Memory>('/memories', {

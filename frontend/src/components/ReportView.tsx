@@ -25,6 +25,21 @@ export default function ReportView({ diaryId, aiReady, onOpenSettings }: Props) 
   const [editingDate, setEditingDate] = useState(false);
   const [newDate, setNewDate] = useState('');
   const [dateSaving, setDateSaving] = useState(false);
+  const [extracting, setExtracting] = useState(false);
+  const [extractMessage, setExtractMessage] = useState('');
+
+  const handleExtractMemories = async () => {
+    setExtracting(true);
+    setExtractMessage('');
+    try {
+      const result = await api.extractMemories(diaryId);
+      setExtractMessage(result.already_processed ? '这篇日记已提取过记忆。' : `已自动保存 ${result.added} 条记忆。`);
+    } catch (e) {
+      setExtractMessage(`提取失败：${(e as Error).message}`);
+    } finally {
+      setExtracting(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -343,6 +358,12 @@ export default function ReportView({ diaryId, aiReady, onOpenSettings }: Props) 
             >
               重新分析
             </button>
+            <span className="mx-2 text-ink-faint">·</span>
+            <button onClick={() => void handleExtractMemories()} disabled={extracting || !aiReady}
+              className="text-xs text-ink-faint hover:text-cinnabar underline underline-offset-4 disabled:opacity-40">
+              {extracting ? '正在提取记忆…' : '提取记忆'}
+            </button>
+            {extractMessage && <p role="status" className="text-xs text-ink-faint mt-2">{extractMessage}</p>}
           </div>
         )}
 

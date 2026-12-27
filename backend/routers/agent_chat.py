@@ -12,6 +12,7 @@ from database import get_db
 from models import ChatRequest
 from services.agent import run_agent
 from services.memory import memory_context
+from services.knowledge import knowledge_context
 from services.llm import LLMError, ensure_llm_ready
 from services.embeddings import search_similar
 from config import settings
@@ -134,9 +135,12 @@ async def chat_stream(body: ChatRequest):
 
         # ---- 构建初始消息 ----
         messages = [{"role": "system", "content": AGENT_SYSTEM_PROMPT}]
-        memory = await memory_context(db)
+        memory = await memory_context(db, body.message)
         if memory:
             messages.append({"role": "system", "content": memory})
+        knowledge = await knowledge_context(body.message, db)
+        if knowledge:
+            messages.append({"role": "system", "content": knowledge})
 
         # 注入当前日记上下文
         current_diary_content = ""

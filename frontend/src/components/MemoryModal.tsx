@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, type Memory, type MemoryCategory, type MemoryInput } from '../api/client';
+import KnowledgePanel from './KnowledgePanel';
+import MemoryHistory from './MemoryHistory';
 
 const categories: MemoryCategory[] = ['目标', '人物', '偏好', '主题', '其他'];
 const empty: MemoryInput = { content: '', category: '其他', enabled: true, pinned: false };
@@ -13,6 +15,7 @@ export default function MemoryModal({ open, onClose }: { open: boolean; onClose:
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [tab, setTab] = useState<'memories' | 'knowledge'>('memories');
 
   useEffect(() => {
     if (!open) return;
@@ -61,8 +64,13 @@ export default function MemoryModal({ open, onClose }: { open: boolean; onClose:
           <button className={buttonClass} disabled={disabled} onClick={onClose}>关闭</button>
         </div>
         <p className="text-xs text-ink-faint leading-relaxed mb-4">
-          手动保存长期目标、重要人物和偏好。记忆保存在本地，启用后会随日记分析和聊天发送给所配置的 AI 服务。最多启用 20 条，每次优先参考置顶和最近更新的记忆。
+          可手动保存记忆，AI 也会在日记分析后自动提取并保存长期信息。记忆保存在本地，启用后会随分析和聊天发送给 AI 服务。最多启用 20 条，超出的自动记忆会停用。
         </p>
+        <div className="flex gap-2 mb-4">
+          <button className={`${buttonClass} ${tab === 'memories' ? 'bg-cinnabar-soft' : ''}`} onClick={() => setTab('memories')}>长期记忆</button>
+          <button className={`${buttonClass} ${tab === 'knowledge' ? 'bg-cinnabar-soft' : ''}`} onClick={() => setTab('knowledge')}>摘要与画像</button>
+        </div>
+        {tab === 'knowledge' ? <KnowledgePanel /> : <>
         <div className="space-y-2 border border-line rounded-xl p-3 mb-4">
           <h3 className="text-sm font-semibold text-ink">{editing === null ? '添加记忆' : '编辑记忆'}</h3>
           <select className={inputClass} value={draft.category} disabled={disabled}
@@ -89,7 +97,7 @@ export default function MemoryModal({ open, onClose }: { open: boolean; onClose:
           <div className="space-y-2">
             {items.map((item) => (
               <article key={item.id} className="border border-line rounded-xl p-3">
-                <p className="text-xs text-ink-faint mb-1">{item.category} {item.pinned ? '· 已置顶' : ''} {!item.enabled ? '· 已停用' : ''}</p>
+                <p className="text-xs text-ink-faint mb-1">{item.category} · {item.source === 'ai' ? 'AI 自动提取' : '手动添加'} {item.pinned ? '· 已置顶' : ''} {!item.enabled ? '· 已停用' : ''}</p>
                 <p className="text-sm text-ink break-words whitespace-pre-wrap">{item.content}</p>
                 <div className="flex flex-wrap gap-1 mt-2">
                   <button className={buttonClass} disabled={disabled} onClick={() => {
@@ -104,10 +112,12 @@ export default function MemoryModal({ open, onClose }: { open: boolean; onClose:
                       if (editing === item.id) { setEditing(null); setDraft(empty); }
                     });
                   }}>删除</button>
+                  <MemoryHistory id={item.id} />
                 </div>
               </article>
             ))}
           </div>}
+        </>}
       </section>
     </div>
   );

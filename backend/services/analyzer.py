@@ -51,7 +51,7 @@ def _extract_tag(text: str, tag: str) -> str:
 
 async def analyze_diary(diary_content: str) -> AnalysisResult:
     system_prompt = load_system_prompt()
-    memory = await memory_context()
+    memory = await memory_context(query=diary_content)
     if memory:
         system_prompt += "\n\n" + memory
     messages = [

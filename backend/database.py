@@ -64,6 +64,109 @@ async def init_db():
                 updated_at TEXT NOT NULL DEFAULT (datetime('now'))
             );
 
+            CREATE TABLE IF NOT EXISTS memory_extractions (
+                diary_id INTEGER PRIMARY KEY REFERENCES diaries(id) ON DELETE CASCADE,
+                content_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT (datetime('now'))
+            );
+
+            CREATE TABLE IF NOT EXISTS memory_sources (
+                memory_id INTEGER NOT NULL REFERENCES memories(id) ON DELETE CASCADE,
+                diary_id INTEGER NOT NULL REFERENCES diaries(id) ON DELETE CASCADE,
+                PRIMARY KEY (memory_id, diary_id)
+            );
+            INSERT OR IGNORE INTO memory_sources (memory_id, diary_id)
+                SELECT id, source_diary_id FROM memories WHERE source_diary_id IS NOT NULL;
+
+            CREATE TABLE IF NOT EXISTS memory_versions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                memory_id INTEGER NOT NULL REFERENCES memories(id) ON DELETE CASCADE,
+                content TEXT NOT NULL,
+                category TEXT NOT NULL,
+                enabled INTEGER NOT NULL,
+                pinned INTEGER NOT NULL,
+                recorded_at TEXT NOT NULL DEFAULT (datetime('now'))
+            );
+            CREATE TRIGGER IF NOT EXISTS remember_memory_change
+            BEFORE UPDATE ON memories
+            WHEN OLD.content != NEW.content OR OLD.category != NEW.category
+                OR OLD.enabled != NEW.enabled OR OLD.pinned != NEW.pinned
+            BEGIN
+                INSERT INTO memory_versions (memory_id, content, category, enabled, pinned)
+                VALUES (OLD.id, OLD.content, OLD.category, OLD.enabled, OLD.pinned);
+            END;
+
+            CREATE TABLE IF NOT EXISTS knowledge_summaries (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                kind TEXT NOT NULL,
+                period TEXT NOT NULL,
+                content TEXT NOT NULL,
+                input_hash TEXT NOT NULL,
+                source_ids TEXT NOT NULL,
+                stale INTEGER NOT NULL DEFAULT 0,
+                updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(kind, period)
+            );
+            CREATE TABLE IF NOT EXISTS knowledge_summary_versions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                summary_id INTEGER NOT NULL REFERENCES knowledge_summaries(id) ON DELETE CASCADE,
+                content TEXT NOT NULL,
+                source_ids TEXT NOT NULL,
+                recorded_at TEXT NOT NULL DEFAULT (datetime('now'))
+            );
+            CREATE TABLE IF NOT EXISTS knowledge_inputs (
+                summary_id INTEGER NOT NULL REFERENCES knowledge_summaries(id) ON DELETE CASCADE,
+                diary_id INTEGER NOT NULL REFERENCES diaries(id) ON DELETE CASCADE,
+                content_hash TEXT NOT NULL,
+                PRIMARY KEY (summary_id, diary_id)
+            );
+            CREATE TRIGGER IF NOT EXISTS remove_summaries_for_deleted_diary
+            BEFORE DELETE ON diaries
+            BEGIN
+                DELETE FROM knowledge_summaries
+                WHERE EXISTS (SELECT 1 FROM json_each(knowledge_summaries.source_ids) WHERE value = OLD.id)
+                   OR EXISTS (
+                       SELECT 1 FROM knowledge_summary_versions v, json_each(v.source_ids) j
+                       WHERE v.summary_id = knowledge_summaries.id AND j.value = OLD.id
+                   );
+            END;
+            CREATE TRIGGER IF NOT EXISTS remove_profile_for_deleted_memory
+            BEFORE DELETE ON memories
+            BEGIN
+                DELETE FROM knowledge_summaries WHERE kind = 'profile';
+            END;
+            CREATE TRIGGER IF NOT EXISTS stale_profile_on_memory_update
+            AFTER UPDATE ON memories
+            WHEN OLD.content != NEW.content OR OLD.category != NEW.category OR OLD.enabled != NEW.enabled
+            BEGIN
+                UPDATE knowledge_summaries SET stale = 1 WHERE kind = 'profile';
+            END;
+            CREATE TRIGGER IF NOT EXISTS stale_profile_on_memory_insert
+            AFTER INSERT ON memories
+            BEGIN
+                UPDATE knowledge_summaries SET stale = 1 WHERE kind = 'profile';
+            END;
+            CREATE TRIGGER IF NOT EXISTS stale_summaries_on_diary_update
+            AFTER UPDATE OF content, date ON diaries
+            WHEN OLD.content != NEW.content OR OLD.date != NEW.date
+            BEGIN
+                UPDATE knowledge_summaries SET stale = 1
+                WHERE kind = 'profile' OR EXISTS (
+                    SELECT 1 FROM json_each(knowledge_summaries.source_ids) WHERE value = NEW.id
+                );
+            END;
+            CREATE TRIGGER IF NOT EXISTS stale_profile_on_summary_insert
+            AFTER INSERT ON knowledge_summaries WHEN NEW.kind != 'profile'
+            BEGIN
+                UPDATE knowledge_summaries SET stale = 1 WHERE kind = 'profile';
+            END;
+            CREATE TRIGGER IF NOT EXISTS stale_profile_on_summary_update
+            AFTER UPDATE OF content, source_ids, stale ON knowledge_summaries
+            WHEN NEW.kind != 'profile'
+            BEGIN
+                UPDATE knowledge_summaries SET stale = 1 WHERE kind = 'profile';
+            END;
+
             CREATE TABLE IF NOT EXISTS md_files (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 diary_id INTEGER,
@@ -78,6 +181,9 @@ async def init_db():
             CREATE INDEX IF NOT EXISTS idx_analyses_diary_id ON analyses(diary_id);
             CREATE INDEX IF NOT EXISTS idx_md_files_diary_id ON md_files(diary_id);
         """)
+        cursor = await db.execute("PRAGMA table_info(knowledge_summaries)")
+        if "stale" not in {row[1] for row in await cursor.fetchall()}:
+            await db.execute("ALTER TABLE knowledge_summaries ADD COLUMN stale INTEGER NOT NULL DEFAULT 0")
         await db.commit()
 
         # 迁移：旧表可能缺少 title 列
