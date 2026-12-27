@@ -2,8 +2,14 @@ from fastapi import APIRouter, HTTPException
 from database import get_db
 from models import ChatRequest, ChatResponse
 from services.llm import chat as llm_chat
+from services.memory import memory_context
+from paths import prompt_path
 
 router = APIRouter(prefix="/api", tags=["chat"])
+
+PROMPT_PATH = prompt_path("chat_simple.txt")
+with open(PROMPT_PATH, "r", encoding="utf-8") as f:
+    SIMPLE_CHAT_SYSTEM_PROMPT = f.read()
 
 
 @router.post("/chat", response_model=ChatResponse)
@@ -33,13 +39,10 @@ async def chat(body: ChatRequest):
                     f"建议：{analysis_row[2]}\n"
                 )
 
-        system_prompt = (
-            '你是用户的日记陪伴者，一位温暖、善解人意、有洞察力的朋友。'
-            '你了解用户的日记内容，可以针对日记中的经历、情绪和思考进行深入交流。'
-            '用「你」来对话，真诚而不居高临下。回答简洁有力（不超过200字）。'
-        )
-
-        messages = [{"role": "system", "content": system_prompt}]
+        messages = [{"role": "system", "content": SIMPLE_CHAT_SYSTEM_PROMPT}]
+        memory = await memory_context(db)
+        if memory:
+            messages.append({"role": "system", "content": memory})
 
         if diary_context:
             messages.append(

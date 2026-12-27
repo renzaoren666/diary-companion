@@ -52,6 +52,18 @@ async def init_db():
                 value TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS memories (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                content TEXT NOT NULL,
+                category TEXT NOT NULL DEFAULT '其他',
+                source TEXT NOT NULL DEFAULT 'manual',
+                source_diary_id INTEGER REFERENCES diaries(id) ON DELETE SET NULL,
+                enabled INTEGER NOT NULL DEFAULT 1,
+                pinned INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+            );
+
             CREATE TABLE IF NOT EXISTS md_files (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 diary_id INTEGER,

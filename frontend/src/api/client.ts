@@ -2,6 +2,21 @@ import type { Diary, DiaryCreate, AnalysisResult, ChatRequest, ChatResponse, App
 
 const BASE = '/api';
 
+export type MemoryCategory = '目标' | '人物' | '偏好' | '主题' | '其他';
+export interface MemoryInput {
+  content: string;
+  category: MemoryCategory;
+  enabled: boolean;
+  pinned: boolean;
+}
+export interface Memory extends MemoryInput {
+  id: number;
+  source: string;
+  source_diary_id: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
 /** 带错误码的 API 错误（如 api_key_missing / invalid_api_key），供界面做针对性引导 */
 export class ApiError extends Error {
   code?: string;
@@ -37,6 +52,15 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  listPendingAnalysis: () => request<{ id: number; date: string; title: string | null }[]>('/diaries/analysis/pending'),
+  listMemories: () => request<Memory[]>('/memories'),
+  createMemory: (data: MemoryInput) => request<Memory>('/memories', {
+    method: 'POST', body: JSON.stringify(data),
+  }),
+  updateMemory: (id: number, data: Partial<MemoryInput>) => request<Memory>(`/memories/${id}`, {
+    method: 'PUT', body: JSON.stringify(data),
+  }),
+  deleteMemory: (id: number) => request<{ ok: boolean }>(`/memories/${id}`, { method: 'DELETE' }),
   listDiaries: () => request<Diary[]>('/diaries'),
 
   createDiary: (data: DiaryCreate) =>

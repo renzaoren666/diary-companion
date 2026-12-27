@@ -11,18 +11,18 @@ from fastapi.responses import StreamingResponse
 from database import get_db
 from models import ChatRequest
 from services.agent import run_agent
+from services.memory import memory_context
 from services.llm import LLMError, ensure_llm_ready
 from services.embeddings import search_similar
 from config import settings
+from paths import prompt_path
 
 logger = logging.getLogger("uvicorn")
 
 router = APIRouter(prefix="/api", tags=["chat"])
 
 # ---- 系统提示词 ----
-PROMPT_PATH = os.path.join(
-    os.path.dirname(os.path.dirname(__file__)), "prompts", "chat_agent.txt"
-)
+PROMPT_PATH = prompt_path("chat_agent.txt")
 with open(PROMPT_PATH, "r", encoding="utf-8") as f:
     AGENT_SYSTEM_PROMPT = f.read()
 
@@ -134,6 +134,9 @@ async def chat_stream(body: ChatRequest):
 
         # ---- 构建初始消息 ----
         messages = [{"role": "system", "content": AGENT_SYSTEM_PROMPT}]
+        memory = await memory_context(db)
+        if memory:
+            messages.append({"role": "system", "content": memory})
 
         # 注入当前日记上下文
         current_diary_content = ""
@@ -175,9 +178,6 @@ async def chat_stream(body: ChatRequest):
         messages.append({"role": "user", "content": body.message})
 
         logger.info("=== 发送给 LLM 的初始消息 (%d 条) ===", len(messages))
-        for i, m in enumerate(messages):
-            content_preview = str(m.get("content", ""))[:200]
-            logger.info("[%d] role=%s content=%s...", i, m["role"], content_preview)
     finally:
         await db.close()
 

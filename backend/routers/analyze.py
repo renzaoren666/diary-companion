@@ -6,6 +6,20 @@ from services.analyzer import analyze_diary
 router = APIRouter(prefix="/api/diaries", tags=["analyze"])
 
 
+@router.get("/analysis/pending")
+async def pending_analysis():
+    db = await get_db()
+    try:
+        cursor = await db.execute(
+            "SELECT d.id, d.date, d.title FROM diaries d "
+            "LEFT JOIN analyses a ON a.diary_id = d.id "
+            "WHERE a.id IS NULL ORDER BY d.date DESC, d.id DESC"
+        )
+        return [dict(row) for row in await cursor.fetchall()]
+    finally:
+        await db.close()
+
+
 @router.post("/{diary_id}/analyze", response_model=AnalysisResponse)
 async def analyze(diary_id: int, force: bool = Query(False)):
     db = await get_db()

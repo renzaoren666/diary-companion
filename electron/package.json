@@ -1,0 +1,53 @@
+{
+  "name": "diary-companion-desktop",
+  "productName": "日记陪伴",
+  "version": "0.1.0",
+  "private": true,
+  "description": "日记陪伴桌面壳（最小验证版）",
+  "author": "diary-companion",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "smoke": "electron . --smoke",
+    "build:frontend": "npm --prefix ../frontend run build",
+    "models:prepare": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prepare-model.ps1",
+    "backend:freeze": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-backend.ps1",
+    "dist:dir": "electron-builder --dir --win --x64"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.renzaoren.diary-companion",
+    "productName": "日记陪伴",
+    "directories": {
+      "output": "../dist/electron"
+    },
+    "asar": true,
+    "npmRebuild": false,
+    "files": [
+      "main.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../frontend/dist",
+        "to": "frontend/dist"
+      },
+      {
+        "from": "../dist/backend/diary-backend",
+        "to": "backend"
+      },
+      {
+        "from": "resources/models/huggingface",
+        "to": "models/huggingface"
+      }
+    ],
+    "win": {
+      "target": [
+        "dir"
+      ]
+    }
+  }
+}

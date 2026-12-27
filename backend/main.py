@@ -1,11 +1,13 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from database import init_db, get_db
 from config import settings
+from paths import frontend_dist_default
 from static_mount import set_app, remount_diaries
 from routers import diaries, analyze, chat, settings as settings_router, md_files, agent_chat, conversations
+from routers import memories
 from services.embeddings import index_diary, count_indexed, get_indexed_diary_ids
 from services.llm import LLMError
 import asyncio
@@ -103,6 +105,7 @@ app.include_router(settings_router.router)
 app.include_router(md_files.router)
 app.include_router(agent_chat.router)
 app.include_router(conversations.router)
+app.include_router(memories.router)
 
 # 绑定 app，/diaries 静态目录在 lifespan 中挂载（支持用户自定义目录）
 set_app(app)
@@ -112,6 +115,8 @@ set_app(app)
 
 @app.get("/")
 async def root():
+    if HAS_FRONTEND:
+        return FileResponse(FRONTEND_INDEX)
     return RedirectResponse("/docs")
 
 
@@ -119,6 +124,27 @@ async def root():
 async def health():
     return {"status": "ok"}
 
+
+# ---- 构建后的前端（桌面壳与生产式运行同源托管） ----
+# 注意：兜底路由必须最后注册，且位于静态 /diaries 挂载（lifespan 中插入）之后。
+FRONTEND_DIST = os.path.realpath(settings.frontend_dist or frontend_dist_default())
+FRONTEND_INDEX = os.path.join(FRONTEND_DIST, "index.html")
+HAS_FRONTEND = os.path.isfile(FRONTEND_INDEX)
+
+if HAS_FRONTEND:
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def frontend_or_spa_fallback(full_path: str):
+        # 未匹配到的 /api 路径必须保持 404，不能回退到 index.html
+        if full_path == "api" or full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Not Found")
+        candidate = os.path.realpath(os.path.join(FRONTEND_DIST, full_path))
+        if (
+            candidate.startswith(FRONTEND_DIST + os.sep)
+            and os.path.isfile(candidate)
+        ):
+            return FileResponse(candidate)
+        # SPA 兜底：未知页面路径返回入口 HTML
+        return FileResponse(FRONTEND_INDEX)
 
 if __name__ == "__main__":
     # 支持 `python backend/main.py` 直接启动（等价于 uvicorn main:app --host 0.0.0.0 --port 8000）

@@ -1,10 +1,11 @@
 import re
-import os
 from models import AnalysisResult
 from services.llm import chat
+from services.memory import memory_context
+from paths import prompt_path
 
 
-PROMPT_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "prompts", "diary_analysis.txt")
+PROMPT_PATH = prompt_path("diary_analysis.txt")
 
 
 def load_system_prompt() -> str:
@@ -50,6 +51,9 @@ def _extract_tag(text: str, tag: str) -> str:
 
 async def analyze_diary(diary_content: str) -> AnalysisResult:
     system_prompt = load_system_prompt()
+    memory = await memory_context()
+    if memory:
+        system_prompt += "\n\n" + memory
     messages = [
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": f"请分析以下日记：\n\n{diary_content}"},

@@ -33,3 +33,5 @@ diaries/
 
 兼容性问题.md
 todo.md
+# Desktop packaging resources (local model cache etc.)
+electron/resources/

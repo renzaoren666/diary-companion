@@ -4,6 +4,8 @@ import DiaryEditor from './components/DiaryEditor';
 import ReportView from './components/ReportView';
 import ChatPanel from './components/ChatPanel';
 import SettingsModal from './components/SettingsModal';
+import MemoryModal from './components/MemoryModal';
+import BatchAnalysisModal from './components/BatchAnalysisModal';
 import UploadModal from './components/UploadModal';
 import EnvelopeOverlay from './components/EnvelopeOverlay';
 import { api } from './api/client';
@@ -35,6 +37,9 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [memoryOpen, setMemoryOpen] = useState(false);
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [analysisRevision, setAnalysisRevision] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
 
@@ -49,8 +54,12 @@ export default function App() {
     }
   }, []);
   useEffect(() => {
-    refreshAiStatus();
-  }, [refreshAiStatus]);
+    let active = true;
+    api.getSettings().then((s) => {
+      if (active) setAiReady(Boolean(s.ai_ready));
+    }).catch(() => { /* 操作时会提示后端错误 */ });
+    return () => { active = false; };
+  }, []);
   const openSettings = useCallback(() => setSettingsOpen(true), []);
 
   // ---- 书信展开动画状态（可打断：切换日记时定时器重置 + keyed 重挂载） ----
@@ -218,6 +227,18 @@ export default function App() {
           </button>
 
           <button
+            onClick={() => setBatchOpen(true)}
+            className="text-xs tracking-widest text-ink-faint hover:text-cinnabar transition-colors px-3 py-1.5 rounded-lg hover:bg-paper-warm"
+          >
+            补全分析
+          </button>
+          <button
+            onClick={() => setMemoryOpen(true)}
+            className="text-xs tracking-widest text-ink-faint hover:text-cinnabar transition-colors px-3 py-1.5 rounded-lg hover:bg-paper-warm"
+          >
+            全局记忆
+          </button>
+          <button
             onClick={() => setSettingsOpen(true)}
             className="text-xs tracking-widest text-ink-faint hover:text-cinnabar transition-colors px-3 py-1.5 rounded-lg hover:bg-paper-warm"
           >
@@ -249,7 +270,7 @@ export default function App() {
 
         {view === 'report' && selectedId && (
           <div
-            key={selectedId}
+            key={`${selectedId}-${analysisRevision}`}
             className={`flex-1 min-h-0 flex flex-col ${revealing ? 'letter-rise' : ''}`}
           >
             <ReportView diaryId={selectedId} aiReady={aiReady} onOpenSettings={openSettings} />
@@ -257,6 +278,13 @@ export default function App() {
         )}
 
         <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} onSaved={refreshAiStatus} />
+        {memoryOpen && <MemoryModal open onClose={() => setMemoryOpen(false)} />}
+        {batchOpen && <BatchAnalysisModal
+          aiReady={aiReady}
+          onClose={() => setBatchOpen(false)}
+          onChanged={() => setAnalysisRevision((n) => n + 1)}
+          onSettings={() => { setBatchOpen(false); setSettingsOpen(true); }}
+        />}
         <UploadModal open={uploadOpen} onClose={() => setUploadOpen(false)} onUploaded={handleUploaded} />
       </div>
 

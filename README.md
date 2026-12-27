@@ -73,6 +73,7 @@
   - `get_current_diary_context` —— 取当前这篇日记及其分析
 - **多轮对话管理**：下拉框切换历史对话、`+` 新建对话，消息持久化在库里，关掉再回来还在。
 - 打开某篇日记时聊天，会自动带上这篇日记的原文与已有分析作为上下文。
+- 聊天提示词在 [`backend/prompts/chat_agent.txt`](backend/prompts/chat_agent.txt)（旧版 `/api/chat` 的简单回复在 [`backend/prompts/chat_simple.txt`](backend/prompts/chat_simple.txt)），想调语气直接改文件。
 - **窗口随意摆**：拖动标题栏移动、拖右下角缩放、点最小化收成一颗悬浮球（悬浮球也能拖，位置独立记忆）。
 
 ### 4. 一天一封「信」
@@ -142,6 +143,22 @@ npm run dev
 打开 <http://localhost:5173> → 右上角「设置 → API 设置」选择厂商预设（或直接填 Base URL / 模型）并填入 API Key → 开始写。
 
 也可以直接双击 `start.bat` 一键启动：它会使用项目内的 `.venv\Scripts\python.exe`，并在启动前检查虚拟环境与依赖是否完整（缺失时给出修复命令，不再依赖硬编码的本机 Python 路径）。
+
+### 桌面壳（Electron，最小验证版）
+
+仓库里已有一个可运行的 Electron 验证壳：它负责拉起 Python 后端、健康检查、加载构建后的前端，退出时回收后端。
+
+```powershell
+cd frontend
+npm run build
+cd ..\electron
+npm install
+npm start
+```
+
+- 详细说明、冻结后端（PyInstaller）与免安装解包版（electron-builder `--dir`）步骤见 [`electron/README.md`](electron/README.md)。
+- 壳的数据写在 Electron `userData`（`data/diary.db`、`diaries/`），**不会自动读取仓库里的 `data/` 与 `diaries/`**；旧数据迁移还没做，源码运行方式不受影响。
+- 目前是最小验证，不是正式发行版：尚无安装器、图标、签名、自动更新。
 
 ### macOS / Linux
 
@@ -299,6 +316,7 @@ diary-companion/
 │   ├── demo-diaries/         # 截图/试用用的假日记
 │   └── screenshots/          # README 截图 + 拍摄脚本
 ├── start.bat                 # Windows 一键启动
+├── electron/                 # Electron 最小验证壳（main.js / 打包脚本，见 electron/README.md）
 ├── HANDOFF.md                # 开发者交接文档（架构 / 坑 / 约定）
 └── 兼容性问题.md             # 跨平台安装问题与改进建议
 ```
